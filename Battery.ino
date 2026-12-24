@@ -33,10 +33,11 @@ const int      BATTERY_OK_MV       = 3700;  // stop warning above this
 // Power limit. Below 3.0 V a LiPo is damaged, and the ESP32 is close to restarting.
 const int      LIMIT_BELOW_MV = 3000;  // under load below this: take power away
 const int      LIMIT_OK_MV    = 3150;  // above this: give it back
-const float    LIMIT_DOWN     = 5.0;   // percent per reading (100 readings a second)
+const float    LIMIT_DOWN     = 0.75;  // percent per reading (100 readings a second). A rolling motor
+                                      // slows down about this fast by itself, so it never has to brake
 const float    LIMIT_UP       = 0.1;   // percent per reading, only while the motors run
 const int      LIMIT_KEEPS    = 15;    // never go below this motor value: Motors.ino treats less as "stop"
-const float    LIMIT_AFTER_BROWNOUT = 60;  // percent, until the next power-on
+const float    LIMIT_AFTER_BROWNOUT = 50;  // percent, until the next power-on
 
 static uint32_t batterySamples[BATTERY_SAMPLES];
 static uint32_t batterySum   = 0;
@@ -94,13 +95,13 @@ void updateBattery() {
   if (rested > BATTERY_OK_MV || rested < BATTERY_PRESENT_MV) batteryLow = false;
 }
 
-// Takes motor power away fast when the voltage is too low, and gives it back slowly.
+// Takes motor power away when the voltage is too low, and gives it back more slowly.
 // With the motors off the voltage always looks fine, so that proves nothing and the
 // limit stays as it is. An almost empty battery makes the car slow instead of
 // making it restart.
 static void updatePowerLimit() {
   float highest = hadBrownout ? LIMIT_AFTER_BROWNOUT : 100;
-  if (voltageNow < BATTERY_PRESENT_MV)  powerLimit = highest;      // no battery sense, no limit
+  if (batteryMillivolts() < BATTERY_PRESENT_MV) powerLimit = highest;   // USB power only, no limit
   else if (voltageNow < LIMIT_BELOW_MV) powerLimit -= LIMIT_DOWN;
   else if (voltageNow > LIMIT_OK_MV && motorsAreOn) powerLimit += LIMIT_UP;
   powerLimit = constrain(powerLimit, 0.0f, highest);
