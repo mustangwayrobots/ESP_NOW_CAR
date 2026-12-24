@@ -121,7 +121,7 @@ Each pass of `loop()` ends with a 1 ms rest. Serial output waits at most about 1
 
 ### 7.2 Normal setup
 
-1. Read the reset reason. After a brownout, limit the motors to 60% (7.8). Attach PWM: four motor pins at 20 kHz, 8-bit, motors braked. Servo pin at 50 Hz, 14-bit (the ESP32-C3 maximum), set to 0°. A failed attach prints an error.
+1. Read the reset reason. After a brownout, limit the motors to 50% (7.8). Attach PWM: four motor pins at 20 kHz, 8-bit, motors braked. Servo pin at 50 Hz, 14-bit (the ESP32-C3 maximum), set to 0°. A failed attach prints an error.
 2. Start the radio on the saved drive channel (restart on failure) and add the controller as a unicast peer.
 3. Receive callback: ignore packets not from the paired MAC. From that MAC, a packet of the wrong size or version sets `mismatchFlag`. A current drive packet is copied and `newPacketFlag` set under the `rxMux` lock.
 
@@ -192,11 +192,11 @@ The battery is read under load, so its voltage dips while the motors pull. The f
 - **Reported voltage:** the highest 160 ms average of the last 60 s. A driver lets go of the stick now and then, so this is close to the voltage without load. It is sent as telemetry and used for the warning: on below 3600 mV, off above 3700 mV. The controller uses the same two levels. Driving for more than a minute without letting go still reads low.
 - **Voltage right now:** the average of the last 4 readings (40 ms). It sets the power limit.
 
-**Power limit.** Below 3000 mV the limit falls by 5 points per reading (every 10 ms). Above 3150 mV, and only while the controller asks for motor power, it rises by 0.1 point per reading. Both motors are scaled by the same percentage, so steering is kept. A value above 15 is never scaled below 15, because the motor code treats less as a stop.
+**Power limit.** Below 3000 mV the limit falls by 0.75 points per reading (every 10 ms), so from 100% to 0 in 1.3 s. That is about how fast a rolling motor slows down by itself. A faster fall would run ahead of the motors and make the car brake. Above 3150 mV, and only while the controller asks for motor power, it rises by 0.1 point per reading. Both motors are scaled by the same percentage, so steering is kept. A value above 15 is never scaled below 15, because the motor code treats less as a stop.
 
-**After a brownout restart** the limit cannot rise above 60%, and the LED shows the low-battery pattern, until the car is switched off and on.
+**After a brownout restart** the limit cannot rise above 50%, and the LED shows the low-battery pattern, until the car is switched off and on.
 
-Below 2500 mV the car assumes there is no battery (USB power only): no warning and no limit.
+When the reported voltage is below 2500 mV the car assumes there is no battery (USB power only): no warning and no limit.
 
 The levels were chosen with a computer model of a 500 mAh cell, the booster and two motors, not measured on a car.
 
@@ -272,7 +272,7 @@ After 10 minutes without a drive packet or a mismatched packet from the paired c
 | Battery cap | 4200 mV |
 | Battery low / recovered | 3600 mV / 3700 mV |
 | Power limit falls / rises | below 3000 mV / above 3150 mV |
-| Power limit after a brownout | 60% until the next power-on |
+| Power limit after a brownout | 50% until the next power-on |
 | Sleep | after 10 min without the controller |
 | CPU clock | 80 MHz |
 | Bind request wait | 60 s |
