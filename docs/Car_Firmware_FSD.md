@@ -153,7 +153,8 @@ Why not drive and coast (fast decay), as before Dec 24, 2026: the current then d
 | --- | --- |
 | Faster, stop, or other direction | At once. A full brake returns nothing to `VM`. |
 | Slower, while the other motor is driving and not slowing down (steering) | At once. The other motor uses the current. |
-| Slower, otherwise | Gradually: full power to zero takes `SLOW_DOWN_MS` (500 ms) |
+| Slower, otherwise | Gradually: full power to zero takes `GRADUAL_MS` (500 ms) |
+| Any change after the failsafe has stopped the car, until both motors reach their targets once or a stop packet arrives | Gradually, at the same rate. The controller's own ramp may still be at full power then. |
 
 With these rules the simulated `VM` stayed at or below 6.5 V.
 
@@ -219,6 +220,7 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | CF-26 | The weapon shall be at 0° at power-on in Normal Mode and shall return to 0° when the link is lost. |
 | CF-25 | Motor PWM shall be 20 kHz at 8-bit resolution, switching between drive and brake. |
 | CF-27 | When both motors have to slow down without stopping, power shall fall no faster than full scale in 500 ms. |
+| CF-28 | After the failsafe has stopped the car, power shall rise no faster than full scale in 500 ms until the targets are reached once. |
 | CF-30 | If no valid packet arrives for more than 250 ms, or none has arrived since boot, both motors shall be braked. |
 | CF-31 | The LED shall show the patterns in Section 7.9. |
 | CF-32 | The failsafe shall be evaluated on every pass of the main loop. |
@@ -238,7 +240,7 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | Telemetry period | 200 ms |
 | Motor deadband | 15 of 255 |
 | Motor PWM | 20 kHz, 8-bit, drive and brake |
-| Slowing down | 500 ms from full power to zero |
+| Slowing down, and speeding up after a lost signal | 500 ms for full power |
 | Servo PWM | 50 Hz, 14-bit, duty 819–1638 |
 | Weapon rest angle | 0° |
 | Battery averaging | Last 16 samples, one every 10 ms |

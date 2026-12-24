@@ -22,7 +22,7 @@ const int      DEAD_BAND        = 15;     // power below this is treated as 0
 // damage the driver chip or the servo. That is why the car slows down gradually, unless
 // the other wheel is driving and uses that current up. A full stop is always at once:
 // braking keeps the current inside the motor.
-const float    SLOW_DOWN_MS     = 500;    // from full power to almost zero. Shorter is riskier!
+const float    GRADUAL_MS       = 500;    // from full power to almost zero. Shorter is riskier!
 
 // --- Weapon servo ---
 const int      WEAPON_REST_ANGLE = 0;     // angle at power-on and when the signal is lost
@@ -50,8 +50,7 @@ void startMotors() {
   startPwm(B1Pin, MOTOR_PWM_HZ, MOTOR_PWM_BITS);
   startPwm(B2Pin, MOTOR_PWM_HZ, MOTOR_PWM_BITS);
   startPwm(WeaponPin, SERVO_PWM_HZ, SERVO_PWM_BITS);
-  setMotors(0, 0, 0, 0);
-  setWeaponAngle(WEAPON_REST_ANGLE);
+  stopEverything();
 }
 
 struct Motor {
@@ -65,6 +64,13 @@ struct Motor {
   }
   bool isDriving() { return target != 0 && !isSlowingDown(); }
 
+  // Goes to the target at once, or at most maxStep closer to it
+  void moveToTarget(bool gradually, float maxStep) {
+    if (gradually && target != 0) power += constrain(target - power, -maxStep, maxStep);
+    else                          power = target;
+    write();
+  }
+
   // One input stays on. The other is on for the part of the time that the motor brakes.
   // Power 0 means both are always on: a full brake.
   void write() {
@@ -75,6 +81,10 @@ struct Motor {
 };
 static Motor motorA = { A1Pin, A2Pin, 0, 0 };
 static Motor motorB = { B1Pin, B2Pin, 0, 0 };
+
+// After power-on or a lost signal the controller may already ask for full power in its first packet.
+// Then the car speeds up gradually too, so it does not jump.
+static bool softStart = false;
 
 // Turns the two values from the packet (0 to 255 each) into one, -255 to 255
 int signedPower(int input1, int input2) {
@@ -90,29 +100,32 @@ int signedPower(int input1, int input2) {
 void updateMotors() {
   static uint32_t lastUpdate = 0;
   uint32_t now = millis();
-  float maxStep = FULL_POWER * (now - lastUpdate) / SLOW_DOWN_MS;
+  float maxStep = FULL_POWER * (now - lastUpdate) / GRADUAL_MS;
   lastUpdate = now;
 
   // Decide for both motors first, before either one changes
   bool gentleA = motorA.isSlowingDown() && !motorB.isDriving();
   bool gentleB = motorB.isSlowingDown() && !motorA.isDriving();
 
-  motorA.power = gentleA ? motorA.power + constrain(motorA.target - motorA.power, -maxStep, maxStep) : motorA.target;
-  motorB.power = gentleB ? motorB.power + constrain(motorB.target - motorB.power, -maxStep, maxStep) : motorB.target;
-  motorA.write();
-  motorB.write();
+  motorA.moveToTarget(gentleA || softStart, maxStep);
+  motorB.moveToTarget(gentleB || softStart, maxStep);
+
+  bool moving = motorA.target != 0 || motorB.target != 0;
+  if (moving && motorA.power == motorA.target && motorB.power == motorB.target) softStart = false;
 }
 
 // The four motor values from a packet, 0 to 255 each
 void setMotors(int a1, int a2, int b1, int b2) {
   motorA.target = signedPower(a1, a2);
   motorB.target = signedPower(b1, b2);
+  if (motorA.target == 0 && motorB.target == 0) softStart = false;   // the stick was let go
   updateMotors();
 }
 
 // The failsafe: motors brake and the weapon goes to its rest angle
 void stopEverything() {
   setMotors(0, 0, 0, 0);
+  softStart = true;
   setWeaponAngle(WEAPON_REST_ANGLE);
 }
 
