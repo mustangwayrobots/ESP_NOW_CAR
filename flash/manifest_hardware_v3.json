@@ -1,6 +1,6 @@
 {
   "name": "ESP_NOW_CAR (Hardware V3)",
-  "version": "Build 2026-12-24 02:33 UTC (dff7b2a)",
+  "version": "Build 2026-12-24 03:01 UTC (9200e57)",
   "home_assistant_domain": "esp_web_tools",
   "new_install_prompt_erase": true,
   "new_install_improv_wait_time": 0,
@@ -9,19 +9,19 @@
       "chipFamily": "ESP32-C3",
       "parts": [
         {
-          "path": "hardware_v3_bootloader.bin?v=dff7b2a",
+          "path": "hardware_v3_bootloader.bin?v=9200e57",
           "offset": 0
         },
         {
-          "path": "hardware_v3_partitions.bin?v=dff7b2a",
+          "path": "hardware_v3_partitions.bin?v=9200e57",
           "offset": 32768
         },
         {
-          "path": "hardware_v3_boot_app0.bin?v=dff7b2a",
+          "path": "hardware_v3_boot_app0.bin?v=9200e57",
           "offset": 57344
         },
         {
-          "path": "hardware_v3_app.bin?v=dff7b2a",
+          "path": "hardware_v3_app.bin?v=9200e57",
           "offset": 65536
         }
       ]
