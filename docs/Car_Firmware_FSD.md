@@ -2,7 +2,7 @@
 
 Dec 24, 2026 · @Hog
 
-This document describes what the car receiver firmware (Dec 24, 2026 code, protocol version 2) does today and what is still open. Past changes are in `CHANGELOG.md`. The car and controller must run the same protocol version; both carry an identical `Protocol.h`. It is one of four specifications: Car Firmware (this one), Controller Firmware, Car Hardware and Controller Hardware.
+This document describes what the car receiver firmware (Dec 24, 2026 code, protocol version 3) does today and what is still open. Past changes are in `CHANGELOG.md`. The car and controller must run the same protocol version; both carry an identical `Protocol.h`. It is one of four specifications: Car Firmware (this one), Controller Firmware, Car Hardware and Controller Hardware.
 
 ## 1. Scope
 
@@ -16,7 +16,7 @@ This document describes what the car receiver firmware (Dec 24, 2026 code, proto
 2. Accepts drive and weapon commands only from that controller.
 3. Drives two DC motors through a DRV8833 H-bridge and one hobby servo.
 4. Stops both motors and returns the weapon to 0° if no valid packet arrives for 250 ms.
-5. Replies with battery voltage (telemetry) when the link comes up and every 200 ms after that. The controller treats these replies as proof the car is listening.
+5. Replies with battery voltage and signal strength (telemetry) when the link comes up and every 200 ms after that. The controller treats these replies as proof the car is listening.
 
 ## 3. Change History
 
@@ -50,7 +50,7 @@ The firmware reaches hardware only through macros in `HardwareConfig.h`. GPIO nu
 | `DriveMode.ino` | Receive callback, link status, failsafe, telemetry, mismatch reply |
 | `BindingMode.ino` | Pairing: listen, answer, save |
 | `Motors.ino` | Motor and servo PWM, clamps, deadband, `stopEverything()` |
-| `Radio.ino` | `startRadio()`, `addPeer()`, used by both modes |
+| `Radio.ino` | `startRadio()`, `addPeer()`, `setLongRange()`, used by both modes |
 | `Battery.ino` | Non-blocking battery average and the low-battery state |
 | `Storage.ino` | Reads and writes the pairing record |
 | `StatusLed.ino` | `showLed()`: the LED patterns, and the one place that knows the LED type |
@@ -62,6 +62,7 @@ Built with Arduino-ESP32 core 3.3.12. The design is a cooperative loop. ESP-NOW 
 | --- | --- | --- | --- |
 | `newPacketFlag` | Yes, plus `rxMux` | Drive callback | Drive loop |
 | `receivedPacket` | Guarded by `rxMux` | Drive callback | Drive loop (takes a copy) |
+| `signalDbm` | Yes | Drive callback | `sendTelemetry()` |
 | `mismatchFlag` | Yes | Drive callback | Drive loop |
 | `candidateMac`, `candidateChannel`, `candidateRssi` | Guarded by `rxMux`; fixed once `controllerChosen` is set | Binding callback | Binding loop |
 | `candidateHeard`, `pairConfirmed` | Yes | Binding callback | Binding loop |
@@ -73,13 +74,14 @@ The mode is chosen once in `setup()` and changes only by restart.
 
 ### 6.1 Radio
 
-- Wi-Fi station mode, 19.5 dBm, ESP-NOW, no encryption, default PHY rate, Wi-Fi power saving off.
+- Wi-Fi station mode, 20 dBm, ESP-NOW, no encryption, Wi-Fi power saving off.
+- **Long Range mode:** the radio hears normal packets and Espressif Long Range packets. Telemetry is sent in Long Range at 500 kbit/s. Pairing and mismatch replies are normal packets at 1 Mbit/s, because firmware before version 3 cannot hear Long Range.
 - **Binding channel:** 1 (`BINDING_CHANNEL`).
 - **Driving channel:** the channel the controller sent during pairing (1, 6 or 11), saved in flash. A pairing made by older firmware has no saved channel; then the old rule applies: last byte of the controller's MAC modulo 3: 0 → channel 1, 1 → channel 6, 2 → channel 11.
 
 ### 6.2 Packet
 
-One packed struct, defined in `Protocol.h`, is used in both directions (27 bytes: 3 bytes plus six 32-bit ints). A packet is accepted only if it is exactly 27 bytes and starts with `PROTOCOL_VERSION` (2). The old 25-byte packet (version 1) is ignored.
+One packed struct, defined in `Protocol.h`, is used in both directions (28 bytes: 3 bytes, six 32-bit ints and 1 byte). A packet is accepted only if it is exactly 28 bytes and starts with `PROTOCOL_VERSION` (3). The older packets (version 1, 25 bytes, and version 2, 27 bytes) are ignored.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -90,13 +92,14 @@ One packed struct, defined in `Protocol.h`, is used in both directions (27 bytes
 | `motor_B1`, `motor_B2` | int | Motor B PWM, 0–255 |
 | `weapon` | int | Servo angle, 0–180 |
 | `battery` | int | Battery voltage in mV (telemetry only) |
+| `signal` | int8 | How strongly the car hears the controller, in dBm (telemetry only) |
 
 ### 6.3 Modes and messages
 
 | Type | Name | From, to | When |
 | --- | --- | --- | --- |
 | 0 `PKT_BIND_REQUEST` | Bind request | Controller to broadcast, channel 1. Carries the drive channel. | Repeated by the controller while binding |
-| 1 `PKT_DRIVE` | Drive | Controller to car | 20 ms active, 50 ms idle, 100 ms not linked (controller side) |
+| 1 `PKT_DRIVE` | Drive | Controller to car | 20 ms active, 50 ms idle, 100 ms after 3 s without a reply (controller side) |
 | 2 `PKT_BIND_ACK` | Bind acknowledgement | Car to the chosen controller, unicast. Echoes the drive channel. | Every 100 ms until confirmed |
 | 3 `PKT_BIND_CONFIRM` | Bind confirmed | Controller to car, unicast. Carries the drive channel. | Every 100 ms for 1.5 s after the acknowledgement |
 | 4 `PKT_TELEMETRY` | Telemetry | Car to controller | On link-up, then every 200 ms while linked. Also once a second while the controller is sending another protocol version. |
@@ -128,8 +131,8 @@ Each pass:
 1. **Battery.** `updateBattery()` takes one reading if 10 ms have passed and updates the low-battery state (7.8).
 2. **Command handling** (if `newPacketFlag` is set): take a copy of the packet under `rxMux`, clear the flag, record the time, then apply 7.4.
 3. **Link status and failsafe.** Linked means at least one packet has been received and the last one was processed within the last 250 ms. When the link drops, all four motor outputs go to 0 and the weapon goes to 0°, once.
-4. **Telemetry.** When the link comes up, and then every 200 ms while linked: send the battery average to the paired MAC as `PKT_TELEMETRY`.
-5. **Mismatch.** If `mismatchFlag` is set: clear it, note the time, and at most once a second print a warning and send one telemetry packet so the controller can show the mismatch.
+4. **Telemetry.** When the link comes up, and then every 200 ms while linked: send the battery average and the signal strength of the last drive packet to the paired MAC as `PKT_TELEMETRY`, in Long Range.
+5. **Mismatch.** If `mismatchFlag` is set: clear it, note the time, and at most once a second print a warning and send one normal (not Long Range) telemetry packet so the controller can show the mismatch.
 6. **LED.** See 7.9.
 
 ### 7.4 Command handling
@@ -206,7 +209,7 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | CF-30 | If no valid packet arrives for more than 250 ms, or none has arrived since boot, all four motor outputs shall be set to 0. |
 | CF-31 | The LED shall show the patterns in Section 7.9. |
 | CF-32 | The failsafe shall be evaluated on every pass of the main loop. |
-| CF-40 | While linked the car shall send battery voltage to the stored MAC when the link comes up and every 200 ms. |
+| CF-40 | While linked the car shall send battery voltage and signal strength to the stored MAC when the link comes up and every 200 ms. |
 | CF-41 | Voltage shall be the running average of the last 16 calibrated readings (one every 10 ms, without blocking the loop) times 2, capped to 0–4200 mV. |
 | CF-42 | Telemetry shall use `PKT_TELEMETRY`. |
 | CF-43 | No telemetry shall be sent while the link is down, except one packet a second while the stored controller is sending another protocol version. |
@@ -218,7 +221,7 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | Parameter | Value |
 | --- | --- |
 | Failsafe timeout | 250 ms |
-| Protocol version | 2 |
+| Protocol version | 3 |
 | Telemetry period | 200 ms |
 | Motor deadband | 15 of 255 |
 | Motor PWM | 5 kHz, 8-bit |
@@ -233,7 +236,8 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | Acknowledgement interval | 100 ms |
 | Post-pairing delay | 1.5 s (3 s if not saved) |
 | Loop watchdog | 5 s |
-| TX power | 19.5 dBm |
+| TX power | 20 dBm |
+| Radio mode | Long Range, 500 kbit/s; normal, 1 Mbit/s, for pairing and mismatch replies |
 | Binding channel | 1 |
 | Driving channels | 1, 6, 11 (saved at pairing) |
 
