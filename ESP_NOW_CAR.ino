@@ -10,6 +10,7 @@
  *
  * Want to change how the car moves? Look in Motors.ino.
  * Want to change the lights?        Look in StatusLed.ino.
+ * Battery warning and power limit:  Battery.ino. Sleep: PowerSave.ino.
  */
 #include <WiFi.h>
 #include <esp_now.h>
@@ -57,6 +58,8 @@ portMUX_TYPE rxMux = portMUX_INITIALIZER_UNLOCKED;
 
 void setup() {
   motorsOff();   // first of all, so the motors cannot twitch while the rest starts up
+  holdOutputs(false);       // let go of the pins if the car was asleep
+  setCpuFrequencyMhz(80);   // plenty for this job, and it uses less power than 160
 
   Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT

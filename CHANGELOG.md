@@ -3,6 +3,16 @@
 All notable changes to the car firmware. Newest first.
 The car and the controller must run the same **protocol version**.
 
+## Not released yet: battery and power
+
+Update the controller too, because both use the new low-battery level. Pairing is kept.
+- **The battery reading is steadier.** The voltage dips while the motors pull and comes back when they stop. The car now reports the highest voltage of the last minute, so hard driving no longer looks like an empty battery.
+- **The low-battery warning means something:** it comes on below 3.6 V, when about a tenth of the battery should be left.
+- **An almost empty battery makes the car slow, not restart.** When the voltage drops below 3.0 V while driving, the motors get less power.
+- If the car did restart because of low voltage, it drives at 60% power and shows the low-battery signal until it is switched off and on.
+- **A car that was left on goes to sleep** after 10 minutes without a controller. The LED is off. Switch the car off and on to wake it. It never sleeps while it is connected to a computer.
+- The processor runs at 80 MHz instead of 160, which uses a little less power.
+
 ## 2026-12-24
 
 ### Protocol version 3 (update the controller at the same time)
