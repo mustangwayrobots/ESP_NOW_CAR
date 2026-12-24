@@ -95,13 +95,16 @@ The ESP32-C3 has analog inputs on GPIO0 to GPIO5 only. The battery sense pin is 
 - Divider: R2 (10 kΩ) from `VBAT_SW` to the ADC pin, R3 (10 kΩ) from the ADC pin to ground. The pin sees half the battery voltage.
 - At 4.2 V the pin sees 2.1 V. At 3.0 V it sees 1.5 V. Both are inside the ADC range at 11 dB attenuation.
 - The divider draws about 0.2 mA at 4.2 V whenever the switch is on.
-- The reading is taken at the switched rail, so it shows voltage under load. It sags when the motors pull current.
+- The reading is taken at the switched rail, so it shows voltage under load. It sags when the motors pull current. The firmware reports the highest voltage of the last minute to work around this.
 
 ## 8. Electrical Limits to Keep in Mind
 
 | Item | Limit | Source |
 | --- | --- | --- |
-| DRV8833 | About 1.5 A continuous and 2 A peak per bridge, 2.7–10.8 V supply | General datasheet knowledge |
+| DRV8833 | 2.7–10.8 V supply (11.8 V absolute maximum), over-current trip at 2 to 3.3 A, 1.7 mA idle when enabled | TI datasheet SLVSAR1E |
+| HT7833 | 500 mA. Drops 360 mV typical at 500 mA, so the 3.3 V rail starts to sink below a cell voltage of about 3.5 V during a radio burst | Holtek HT78xx datasheet, second part calculated |
+| ESP32-C3 | 3.0–3.6 V supply, 335 mA peak while sending, 84 mA while listening. The Arduino core restarts it below about 2.5 V | Espressif datasheet, ESP-IDF settings |
+| MT3608, SX1308 | 2 to 24 V input. About 1 A at 5 V from one cell is realistic, not the advertised 2 A | Vendor pages |
 | N20 motor | 6 V rated. Stall current **\[?\]** | Not in the project |
 | MG90S servo | 4.8–6 V, 5.5 V on `VM` is inside this | General knowledge |
 | Slide switch SW1 | 300 mA, 50 V | Library entry in your project |
@@ -120,6 +123,8 @@ Severity is my estimate.
 | H-07 | Medium | **No capacitors are drawn.** A LDO usually wants input and output capacitors, and a motor driver wants bulk capacitance on its supply. Check the LDO datasheet, and consider about 100 to 470 µF near the DRV8833 supply and 1 µF or more at the LDO. |
 | H-03 | Low | **V4 3.3 V rail.** The LDO feeds the Zero's 3V3 pin while the 5V pin is unused. If USB is plugged in with the switch on, two regulators feed the same rail. Unplug the battery switch when using USB, or check the Zero's documentation. |
 | H-08 | Low | **Motor driver is always enabled** (EEP on `VM`) and its fault output is not wired. Firmware cannot see an over-current fault. |
+| H-10 | Medium | **One motor can run while the chip starts or is being flashed.** GPIO6 (V4, motor A input 1) and GPIO20 (V2, motor B input 1) have a 45 kΩ pull-up at reset, per the ESP32-C3 datasheet. The DRV8833 pull-down is only 150 kΩ, so the input sits near 2.5 V, which is on. Firmware cannot act before it starts. Fix: 10 kΩ from each motor input to ground, or other pins. V3 is not affected. Calculated, not measured. |
+| H-11 | Low | **A sleeping car still uses power.** The booster, the enabled DRV8833 and the servo stay on `VM`. Wiring EEP to a GPIO, and the booster's EN pin if the module has one, would let firmware switch them off. |
 | H-09 | Low | **Boost setpoint is a trimmer.** Measure `VM` with a meter before connecting the motors or servo and confirm 5.5 V. |
 
 ## 10. Open Questions

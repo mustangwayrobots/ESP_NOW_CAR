@@ -51,7 +51,8 @@ The firmware reaches hardware only through macros in `HardwareConfig.h`. GPIO nu
 | `BindingMode.ino` | Pairing: listen, answer, save |
 | `Motors.ino` | Motor and servo PWM, clamps, deadband, `stopEverything()` |
 | `Radio.ino` | `startRadio()`, `addPeer()`, `setLongRange()`, used by both modes |
-| `Battery.ino` | Non-blocking battery average and the low-battery state |
+| `Battery.ino` | Non-blocking battery average, the low-battery state and the motor power limit |
+| `PowerSave.ino` | Deep sleep for a car that was left on |
 | `Storage.ino` | Reads and writes the pairing record |
 | `StatusLed.ino` | `showLed()`: the LED patterns, and the one place that knows the LED type |
 | `HardwareConfig.h` | Pin and revision macros |
@@ -110,7 +111,7 @@ The controller shows CONNECTED only while telemetry keeps arriving, so the telem
 
 ### 7.1 Boot
 
-1. Set all four motor pins and the weapon pin LOW as outputs, before anything else.
+1. Set all four motor pins and the weapon pin LOW as outputs, before anything else. Release the pin hold used in sleep and set the CPU to 80 MHz.
 2. Start Serial at 115200, set the bind pin to pull-up, turn the LED off, wait 100 ms.
 3. Print the board name, build date, commit (flasher builds that pass `BUILD_COMMIT`) and protocol version.
 4. Bind pin LOW, or no usable pairing saved: Binding Mode. Otherwise: Normal Mode.
@@ -120,7 +121,7 @@ Each pass of `loop()` ends with a 1 ms rest. Serial output waits at most about 1
 
 ### 7.2 Normal setup
 
-1. Attach PWM: four motor pins at 5 kHz, 8-bit. Servo pin at 50 Hz, 14-bit (the ESP32-C3 maximum), set to 0°. A failed attach prints an error.
+1. Read the reset reason. After a brownout, limit the motors to 60% (7.8). Attach PWM: four motor pins at 5 kHz, 8-bit. Servo pin at 50 Hz, 14-bit (the ESP32-C3 maximum), set to 0°. A failed attach prints an error.
 2. Start the radio on the saved drive channel (restart on failure) and add the controller as a unicast peer.
 3. Receive callback: ignore packets not from the paired MAC. From that MAC, a packet of the wrong size or version sets `mismatchFlag`. A current drive packet is copied and `newPacketFlag` set under the `rxMux` lock.
 
@@ -128,12 +129,13 @@ Each pass of `loop()` ends with a 1 ms rest. Serial output waits at most about 1
 
 Each pass:
 
-1. **Battery.** `updateBattery()` takes one reading if 10 ms have passed and updates the low-battery state (7.8).
-2. **Command handling** (if `newPacketFlag` is set): take a copy of the packet under `rxMux`, clear the flag, record the time, then apply 7.4.
+1. **Battery.** `updateBattery()` takes one reading if 10 ms have passed and updates the low-battery state and the power limit (7.8).
+2. **Command handling** (if `newPacketFlag` is set): take a copy of the packet under `rxMux`, clear the flag, record the time, apply the power limit (7.8), then 7.4.
 3. **Link status and failsafe.** Linked means at least one packet has been received and the last one was processed within the last 250 ms. When the link drops, all four motor outputs go to 0 and the weapon goes to 0°, once.
-4. **Telemetry.** When the link comes up, and then every 200 ms while linked: send the battery average and the signal strength of the last drive packet to the paired MAC as `PKT_TELEMETRY`, in Long Range.
+4. **Telemetry.** When the link comes up, and then every 200 ms while linked: send the battery voltage (7.8) and the signal strength of the last drive packet to the paired MAC as `PKT_TELEMETRY`, in Long Range.
 5. **Mismatch.** If `mismatchFlag` is set: clear it, note the time, and at most once a second print a warning and send one normal (not Long Range) telemetry packet so the controller can show the mismatch.
 6. **LED.** See 7.9.
+7. **Sleep.** See 7.10.
 
 ### 7.4 Command handling
 
@@ -166,9 +168,20 @@ Start the radio on channel 1.
 | Normal, not linked | Normal setup done, no packet for more than 250 ms | A valid drive packet |
 | Normal, linked | Valid packet within 250 ms | 250 ms of silence |
 
-### 7.8 Low battery
+### 7.8 Battery
 
-The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, and above 3500 mV for 5 s before it stops, so motor sag does not trigger it. Below 2500 mV the car assumes there is no battery (USB power only) and gives no warning. The controller uses the same 3400 and 3500 mV levels. The warning changes only the LED; the car keeps driving.
+The battery is read under load, so its voltage dips while the motors pull. The firmware uses two numbers:
+
+- **Reported voltage:** the highest 160 ms average of the last 60 s. A driver lets go of the stick now and then, so this is close to the voltage without load. It is sent as telemetry and used for the warning: on below 3600 mV, off above 3700 mV. The controller uses the same two levels. Driving for more than a minute without letting go still reads low.
+- **Voltage right now:** the average of the last 4 readings (40 ms). It sets the power limit.
+
+**Power limit.** Below 3000 mV the limit falls by 5 points per reading (every 10 ms). Above 3150 mV, and only while the controller asks for motor power, it rises by 0.1 point per reading. Both motors are scaled by the same percentage, so steering is kept. A value above 15 is never scaled below 15, because the motor code treats less as a stop.
+
+**After a brownout restart** the limit cannot rise above 60%, and the LED shows the low-battery pattern, until the car is switched off and on.
+
+Below 2500 mV the car assumes there is no battery (USB power only): no warning and no limit.
+
+The levels were chosen with a computer model of a 500 mAh cell, the booster and two motors, not measured on a car.
 
 ### 7.9 Status LED
 
@@ -181,6 +194,10 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | Binding | 50 ms on, 50 ms off | Blue |
 | Pairing saved | Solid for 1.5 s | Green |
 | Pairing not saved | 250 ms on, 250 ms off, for 3 s | Red |
+
+### 7.10 Sleep
+
+After 10 minutes without a drive packet or a mismatched packet from the paired controller, in Normal Mode, the car turns off the LED and the radio, sets the motor and servo pins LOW, holds them there and enters deep sleep. Nothing wakes it but switching it off and on, or RST. The timer restarts while a USB host is connected, because a sleeping chip cannot be flashed. Binding Mode does not sleep.
 
 ## 8. Functional Requirements
 
@@ -210,10 +227,12 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | CF-31 | The LED shall show the patterns in Section 7.9. |
 | CF-32 | The failsafe shall be evaluated on every pass of the main loop. |
 | CF-40 | While linked the car shall send battery voltage and signal strength to the stored MAC when the link comes up and every 200 ms. |
-| CF-41 | Voltage shall be the running average of the last 16 calibrated readings (one every 10 ms, without blocking the loop) times 2, capped to 0–4200 mV. |
+| CF-41 | The reported voltage shall be the highest value in the last 60 s of the running average of 16 calibrated readings (one every 10 ms, without blocking the loop) times 2, capped to 0–4200 mV. |
 | CF-42 | Telemetry shall use `PKT_TELEMETRY`. |
 | CF-43 | No telemetry shall be sent while the link is down, except one packet a second while the stored controller is sending another protocol version. |
-| CF-44 | While linked, the LED shall warn when the battery stays below 3400 mV for 5 s. |
+| CF-44 | While linked, the LED shall warn when the reported voltage is below 3600 mV, until it is above 3700 mV, and after a brownout restart. |
+| CF-45 | Motor power shall be reduced while the battery is below 3000 mV under load, and restored slowly above 3150 mV. |
+| CF-46 | In Normal Mode the car shall enter deep sleep with all outputs held LOW after 10 minutes without its controller, unless a USB host is connected. |
 | CF-50 | The car shall print startup information, warnings and errors to Serial at 115200 baud, plus extra detail when `DEBUG_MODE` is true. |
 
 ## 9. Key Parameters
@@ -227,9 +246,13 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | Motor PWM | 5 kHz, 8-bit |
 | Servo PWM | 50 Hz, 14-bit, duty 819–1638 |
 | Weapon rest angle | 0° |
-| Battery averaging | Last 16 samples, one every 10 ms |
+| Battery averaging | Last 16 samples, one every 10 ms; highest average of 60 s is reported |
 | Battery cap | 4200 mV |
-| Battery low / recovered | 3400 mV / 3500 mV, held for 5 s |
+| Battery low / recovered | 3600 mV / 3700 mV |
+| Power limit falls / rises | below 3000 mV / above 3150 mV |
+| Power limit after a brownout | 60% until the next power-on |
+| Sleep | after 10 min without the controller |
+| CPU clock | 80 MHz |
 | Bind request wait | 60 s |
 | Controller comparison time | 1 s |
 | Handshake timeout (after choosing) | 15 s |
@@ -256,7 +279,8 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 - Both bridge inputs can never be driven at once.
 - If the firmware gets stuck, the watchdog restarts the chip within about 5 s, which stops the motors.
 - The weapon moves to 0° at power-on and when the link is lost, so 0° must be its safe position.
-- There is no low-battery cutoff. The LED on the car and the controller warn the driver.
+- There is no hard low-battery cutoff. The LED and the controller warn the driver, and the motors get weaker as the battery runs empty (7.8).
+- In sleep all outputs are held LOW.
 
 ## 12. Remaining Observations
 
