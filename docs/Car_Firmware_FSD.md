@@ -147,16 +147,20 @@ Each pass:
 
 Why not drive and coast (fast decay), as before Dec 24, 2026: the current then drops to zero in every pause, so there is little pull at low power, and less still at a higher PWM frequency. In a simulation with typical 6 V N20 values, a car needed roughly 35 to 65% power to start moving with drive and coast at 5 kHz, and about 25% with drive and brake, at 5 or 20 kHz. This has not been measured on a real car.
 
-**Slowing down.** A motor turning faster than its power asks for returns current to `VM`. The boost converter cannot absorb it, so `VM` would rise: up to 10 V and more in the same simulation, against a DRV8833 limit of 11.8 V and a 6 V servo. So:
+**Slowing down.** A motor turning faster than its power asks for returns current to `VM`. The boost converter cannot absorb it, so `VM` rises, in the same simulation to 25 V and more in the worst case. The DRV8833 is rated for 11.8 V, its sleep input (tied to `VM` on this board) for 7 V, and the servo for about 6 V. A full brake returns almost nothing. So for each motor:
 
-| Change | How |
+| Wanted | How |
 | --- | --- |
-| Faster, stop, or other direction | At once. A full brake returns nothing to `VM`. |
-| Slower, while the other motor is driving and not slowing down (steering) | At once. The other motor uses the current. |
-| Slower, otherwise | Gradually: full power to zero takes `GRADUAL_MS` (500 ms) |
-| Any change after the failsafe has stopped the car, until both motors reach their targets once or a stop packet arrives | Gradually, at the same rate. The controller's own ramp may still be at full power then. |
+| Faster | At once |
+| Stop | Full brake at once |
+| Other direction | Full brake until the estimated speed is 64 or less, then at once |
+| Slower, above half power | Power falls gradually: full power to zero in 1000 ms, or in 400 ms while the other motor steadily gets 200 or more |
+| Slower, at or below half power | Full brake until the estimated speed is down to the new power. Not needed if the estimate is at most 1.25 times the new power |
+| Faster after the failsafe, or in the first packet after power-on | Gradually, zero to full power in 500 ms, until both motors reach their targets once or a stop packet arrives. The controller's own ramp may still be at full power then |
 
-With these rules the simulated `VM` stayed at or below 6.5 V.
+The car cannot measure motor speed. It keeps a high estimate: at least the present power, falling to 1/e in 100 ms of full brake, or from full to zero in 1300 ms without a brake.
+
+With these rules, `VM` stayed at or below 6.5 V in 45 simulated situations with 8 typical motor and car combinations, and at or below 7.3 V with unusually strong or low-resistance motors. This is a simulation, not a measurement (O-19).
 
 ### 7.5 Binding setup
 
@@ -219,7 +223,7 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | CF-24 | The weapon angle shall be clamped to 0–180 and output as a 50 Hz servo pulse of 1–2 ms. |
 | CF-26 | The weapon shall be at 0° at power-on in Normal Mode and shall return to 0° when the link is lost. |
 | CF-25 | Motor PWM shall be 20 kHz at 8-bit resolution, switching between drive and brake. |
-| CF-27 | When both motors have to slow down without stopping, power shall fall no faster than full scale in 500 ms. |
+| CF-27 | A motor shall slow down only as described in Section 7.4, so that it returns as little current as possible to `VM`. |
 | CF-28 | After the failsafe has stopped the car, power shall rise no faster than full scale in 500 ms until the targets are reached once. |
 | CF-30 | If no valid packet arrives for more than 250 ms, or none has arrived since boot, both motors shall be braked. |
 | CF-31 | The LED shall show the patterns in Section 7.9. |
@@ -240,7 +244,9 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | Telemetry period | 200 ms |
 | Motor deadband | 15 of 255 |
 | Motor PWM | 20 kHz, 8-bit, drive and brake |
-| Slowing down, and speeding up after a lost signal | 500 ms for full power |
+| Easing off above half power | 1000 ms for full power, 400 ms while the other motor pulls hard |
+| Speeding up after a lost signal | 500 ms for full power |
+| Speed estimate | 100 ms (1/e) while braking, 1300 ms full to zero otherwise |
 | Servo PWM | 50 Hz, 14-bit, duty 819–1638 |
 | Weapon rest angle | 0° |
 | Battery averaging | Last 16 samples, one every 10 ms |
@@ -284,8 +290,7 @@ Severity is my estimate. Themes follow your priorities: Clarity, Pairing, Latenc
 | O-10 | Low | Clarity | Open | **GPIO20 shares UART0 RX** on V2 (motor B input 1). Arduino IDE (MakerGO ESP32 C3 SuperMini) and the GitHub flasher build both set "USB CDC On Boot" to Enabled, so Serial goes over USB, not GPIO20. Still to confirm on a web-flashed V2 car. V3 and V4 avoid it. |
 | O-15 | Low | Clarity | Open | **Channel is set after `esp_now_init()`.** Works, but verify the order. |
 | O-16 | Low | Clarity | Deferred | **Servo pulse is 1–2 ms.** An MG90S usually spans about 0.5–2.4 ms, so the full 180° is not reached. Deferred with the weapon design. |
-| O-18 | Low | Clarity | Accepted | **Direction reversal on the car is instantaneous.** The controller ramps speed. |
-| O-19 | Medium | Safety | Open | **`VM` while slowing down is only simulated.** Measure it with a meter that holds the maximum, or a scope, while easing off from full speed. A larger capacitor on `VM` (car hardware H-07) helps a little; the 500 ms limit helps most. |
+| O-19 | Medium | Safety | Open | **`VM` while slowing down is only simulated.** Measure it with a meter that holds the maximum, or a scope, while easing off from full speed. A larger capacitor on `VM` (car hardware H-07) helps a little. A clamp on `VM` on the next board would help most. |
 
 ## 13. Open Questions
 

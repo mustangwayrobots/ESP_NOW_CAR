@@ -17,12 +17,31 @@ const uint8_t  MOTOR_PWM_BITS   = 8;      // power goes from 0 to 255
 const int      FULL_POWER       = 255;
 const int      DEAD_BAND        = 15;     // power below this is treated as 0
 
-// A motor that turns faster than its power asks for works as a generator and pushes
-// current back. The booster cannot take it, so the motor voltage would climb and could
-// damage the driver chip or the servo. That is why the car slows down gradually, unless
-// the other wheel is driving and uses that current up. A full stop is always at once:
-// braking keeps the current inside the motor.
-const float    GRADUAL_MS       = 500;    // from full power to almost zero. Shorter is riskier!
+// Slowing down needs care. A motor that turns faster than its power asks for works as a
+// generator and pushes current back. The booster cannot take that current, so the motor
+// voltage climbs and could damage the driver chip or the servo. A full brake is always
+// safe, because then the current stays inside the motor. So, to go slower:
+//   to a stop                 full brake at once
+//   to the other direction    full brake, and turn around once the motor is slow enough
+//   above half power          ease off gently. Faster if the other wheel pulls hard (a
+//                             turn), because that wheel uses the current
+//   below half power          full brake for a moment, then go on at the lower power
+// Do not change these numbers without measuring the motor voltage (VM) while slowing down.
+const float    HALF_POWER       = 128;
+const float    EASE_OFF_MS      = 1000;   // easing off: time from full power to zero
+const float    EASE_IN_TURN_MS  = 400;    // the same, while the other wheel pulls hard
+const int      PULLS_HARD       = 200;    // power that counts as pulling hard
+const float    TOO_FAST         = 1.25;   // brake if the motor may turn this much faster than its power
+const int      TURN_AROUND_AT   = 64;     // slow enough to go the other way
+
+// The car cannot measure how fast a motor turns, so it keeps a careful (high) estimate:
+const float    BRAKE_MS         = 100;    // a full brake takes this long to lose 2/3 of the speed
+const float    ROLL_OUT_MS      = 1300;   // without a brake it takes this long to stop from full speed
+
+// After power-on or a lost signal the controller may already ask for full power in its
+// first packet. Then the car also speeds up gradually, so it does not jump.
+const float    SOFT_START_MS    = 500;    // from zero to full power
+static bool    softStart        = false;
 
 // --- Weapon servo ---
 const int      WEAPON_REST_ANGLE = 0;     // angle at power-on and when the signal is lost
@@ -55,36 +74,52 @@ void startMotors() {
 
 struct Motor {
   uint8_t pin1, pin2;
-  int     target;   // what the controller asks for, -255 to 255
-  float   power;    // what the motor gets right now, -255 to 255
+  int     target;    // the power that the controller asks for, -255 to 255
+  float   power;     // the power that the motor gets now, 0 to 255
+  float   speed;     // estimate: the fastest that it can be turning now, -255 to 255
+  bool    braking;   // the full brake is on
 
-  // Has to go slower, but not stop or turn the other way
-  bool isSlowingDown() {
-    return target != 0 && (target > 0) == (power > 0) && abs(target) < fabsf(power);
-  }
-  bool isDriving() { return target != 0 && !isSlowingDown(); }
+  bool pullsHard() { return abs(target) >= PULLS_HARD && ready(); }
+  bool ready()     { return power == abs(target); }
 
-  // Goes to the target at once, or at most maxStep closer to it
-  void moveToTarget(bool gradually, float maxStep) {
-    if (gradually && target != 0) power += constrain(target - power, -maxStep, maxStep);
-    else                          power = target;
-    write();
+  // Moves one step closer to the target. ms is the time since the last step.
+  void update(float ms, float easeOffMs) {
+    float wanted     = abs(target);
+    float forward    = speed * target > 0 ? fabsf(speed) : 0;   // speed in the wanted direction
+    bool  turnAround = speed * target < 0 && fabsf(speed) > TURN_AROUND_AT;
+    bool  tooFast    = power <= HALF_POWER && forward > wanted * TOO_FAST;
+
+    braking = target == 0 || turnAround || tooFast || (braking && forward > min(wanted, HALF_POWER));
+    if (braking) {
+      power = 0;
+      speed *= expf(-ms / BRAKE_MS);
+      if (fabsf(speed) < 1) speed = 0;
+      drive(0);
+      return;
+    }
+
+    if (power > wanted && power > HALF_POWER) {
+      power = max(power - FULL_POWER * ms / easeOffMs, wanted);
+    } else if (softStart) {
+      power = min(max(power, forward) + FULL_POWER * ms / SOFT_START_MS, wanted);
+    } else {
+      power = wanted;
+    }
+    speed = max(power, forward - FULL_POWER * ms / ROLL_OUT_MS);
+    if (target < 0) speed = -speed;
+    drive(target > 0 ? (int)power : -(int)power);
   }
 
   // One input stays on. The other is on for the part of the time that the motor brakes.
   // Power 0 means both are always on: a full brake.
-  void write() {
-    int brake = FULL_POWER - abs((int)power);
-    ledcWrite(pin1, power >= 0 ? FULL_POWER : brake);
-    ledcWrite(pin2, power >= 0 ? brake : FULL_POWER);
+  void drive(int newPower) {
+    int brake = FULL_POWER - abs(newPower);
+    ledcWrite(pin1, newPower >= 0 ? FULL_POWER : brake);
+    ledcWrite(pin2, newPower >= 0 ? brake : FULL_POWER);
   }
 };
-static Motor motorA = { A1Pin, A2Pin, 0, 0 };
-static Motor motorB = { B1Pin, B2Pin, 0, 0 };
-
-// After power-on or a lost signal the controller may already ask for full power in its first packet.
-// Then the car speeds up gradually too, so it does not jump.
-static bool softStart = false;
+static Motor motorA = { A1Pin, A2Pin, 0, 0, 0, true };
+static Motor motorB = { B1Pin, B2Pin, 0, 0, 0, true };
 
 // Turns the two values from the packet (0 to 255 each) into one, -255 to 255
 int signedPower(int input1, int input2) {
@@ -100,18 +135,17 @@ int signedPower(int input1, int input2) {
 void updateMotors() {
   static uint32_t lastUpdate = 0;
   uint32_t now = millis();
-  float maxStep = FULL_POWER * (now - lastUpdate) / GRADUAL_MS;
+  float ms = now - lastUpdate;
   lastUpdate = now;
 
-  // Decide for both motors first, before either one changes
-  bool gentleA = motorA.isSlowingDown() && !motorB.isDriving();
-  bool gentleB = motorB.isSlowingDown() && !motorA.isDriving();
-
-  motorA.moveToTarget(gentleA || softStart, maxStep);
-  motorB.moveToTarget(gentleB || softStart, maxStep);
+  // Look at both motors first, before either one changes
+  float easeA = motorB.pullsHard() ? EASE_IN_TURN_MS : EASE_OFF_MS;
+  float easeB = motorA.pullsHard() ? EASE_IN_TURN_MS : EASE_OFF_MS;
+  motorA.update(ms, easeA);
+  motorB.update(ms, easeB);
 
   bool moving = motorA.target != 0 || motorB.target != 0;
-  if (moving && motorA.power == motorA.target && motorB.power == motorB.target) softStart = false;
+  if (moving && motorA.ready() && motorB.ready()) softStart = false;
 }
 
 // The four motor values from a packet, 0 to 255 each

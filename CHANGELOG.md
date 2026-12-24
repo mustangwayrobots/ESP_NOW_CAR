@@ -9,6 +9,7 @@ The car and the controller must run the same **protocol version**.
 - **Much better slow driving.** The motors brake instead of coast between power pulses, so they pull at low power and speed follows the stick more evenly.
 - **The car brakes when you let go of the stick**, and when the signal is lost. Before, it rolled on. The wheels also hold still while the car is stopped.
 - After a short loss of signal the car speeds up gradually again. Before, it could jump straight back to full speed.
+- Easing off without letting go slows the car down gently, and changing direction brakes first. This protects the motor driver.
 - Run the **Trim test** again after updating: the trim you need may be different.
 - Works with the current controller firmware. Pairing is kept.
 
