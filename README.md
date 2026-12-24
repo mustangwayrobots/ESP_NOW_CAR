@@ -118,7 +118,7 @@ Some ESP32 boards also have a small power light that is always on. Ignore that o
 | The car only moves when you push the stick far, or jumps when it starts | Change **Start power** in the controller's menu. Raise it until a tiny push makes the car creep. Lower it if the car jumps. |
 | The car is slow, or it restarts while driving | The battery is almost empty. Charge it. |
 | The controller's screen is dark | It is asleep. Press **UP** or **DOWN**. Still dark? Charge the controller. |
-| The controller shows **LOW BATTERY** | **Charge the car** means the car. **Charge the remote** means the controller. |
+| The controller shows **LOW BATTERY** | **Charge the car** means the car. **Charge the remote** means the controller. A V1 controller cannot warn about its own battery, so charge it regularly. |
 | The car creeps with nobody touching the stick | Choose **Calibrate stick** in the controller's menu. |
 | A motor spins every time you switch the car on | The wrong board version is probably installed. Switch the car off and flash the right one. |
 | The computer does not see the car | Use the port on the ESP32 board and try another cable. Many USB cables only charge. Then hold **BOOT**, tap **RST**, and let go of **BOOT**. |
