@@ -154,15 +154,15 @@ Start the radio on channel 1.
 ### 7.6 Binding loop
 
 1. Show the pairing pattern on the LED.
-2. **Listen.** If no request is heard within 60 s, restart. After the first request, listen for 1 more second, then choose the strongest controller and add it as a unicast peer on channel 1.
-3. **Answer.** Send a bind acknowledgement (echoing the channel) to the chosen MAC every 100 ms. If it is not confirmed within 15 s, restart.
+2. **Listen.** If no request is heard and 60 s have passed since power-on, restart. After the first request, listen for 1 more second, then choose the strongest controller and add it as a unicast peer on channel 1.
+3. **Answer.** Send a bind acknowledgement (echoing the channel) to the chosen MAC every 100 ms. If it is not confirmed within 5 s, that controller probably chose another car: forget it and go back to step 2.
 4. **Save.** On confirmation, write the pairing record. Saved: LED solid for 1.5 s. Failed: print an error and blink for 3 s; the old pairing is kept. Then restart.
 
 ### 7.7 States
 
 | State | Entry | Exit |
 | --- | --- | --- |
-| Binding | Bind button held at power-up, or no usable pairing saved | Confirmed pair then restart, or timeout (60 s no request, 15 s no confirmation) then restart |
+| Binding | Bind button held at power-up, or no usable pairing saved | Confirmed pair then restart, or 60 s without success then restart |
 | Normal, not linked | Normal setup done, no packet for more than 250 ms | A valid drive packet |
 | Normal, linked | Valid packet within 250 ms | 250 ms of silence |
 
@@ -197,7 +197,7 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | CF-11 | After choosing a controller the car shall send bind acknowledgements to that MAC every 100 ms, echoing the channel. |
 | CF-12 | Pairing shall complete only when a bind confirmation with the same channel arrives from the chosen MAC. |
 | CF-13 | On completion the car shall store the MAC and drive channel as one record (namespace `rc_car`, key `pairing`), show the result on the LED and restart. |
-| CF-14 | The car shall restart if no bind request arrives within 60 s, or if no confirmation arrives within 15 s of choosing a controller. |
+| CF-14 | If no confirmation arrives within 5 s of choosing a controller, the car shall listen for bind requests again. It shall restart if it is not paired after 60 s. |
 | CF-15 | Binding Mode shall be shown by a 10 Hz LED toggle. |
 | CF-20 | Normal Mode shall use the saved drive channel, or, if none is saved, the channel derived from the stored MAC (1, 6 or 11). |
 | CF-21 | The car shall act only on current-protocol drive packets from the stored MAC. |
@@ -232,7 +232,7 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | Battery low / recovered | 3400 mV / 3500 mV, held for 5 s |
 | Bind request wait | 60 s |
 | Controller comparison time | 1 s |
-| Handshake timeout (after choosing) | 15 s |
+| Handshake timeout (after choosing) | 5 s, then listen again |
 | Acknowledgement interval | 100 ms |
 | Post-pairing delay | 1.5 s (3 s if not saved) |
 | Loop watchdog | 5 s |

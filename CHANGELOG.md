@@ -11,6 +11,9 @@ Cars that are already paired stay paired. Until both are updated, the car's LED 
 - The radio really sends at full power. The old setting was rounded down to 18 dBm; it is now 20 dBm.
 - The car tells the controller how strongly it hears it, so the controller can show the signal strength.
 
+### Pairing, second update
+- If the controller the car answers pairs with another car, the car looks for a controller again after 5 seconds. Before, it waited 15 seconds and restarted, and a car that was already paired then stopped looking.
+
 ### Driving
 - The weapon servo now works. Before, it never got a signal. It sits at 0 degrees at power-on and goes back to 0 degrees when the controller signal is lost.
 - The motors are switched off sooner at power-on, so they should no longer twitch.

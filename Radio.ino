@@ -25,6 +25,7 @@ void startRadio(uint8_t channel) {
 
 // ESP-NOW can only send to a device that was added as a "peer" first.
 void addPeer(const uint8_t *mac, uint8_t channel) {
+  if (esp_now_is_peer_exist(mac)) return;
   esp_now_peer_info_t peer = {};
   memcpy(peer.peer_addr, mac, 6);
   peer.channel = channel;
