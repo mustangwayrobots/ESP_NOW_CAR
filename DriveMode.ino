@@ -38,6 +38,7 @@ void onDrivePacket(const esp_now_recv_info_t *info, const uint8_t *data, int len
 
 void setupDriveMode(uint8_t driveChannel) {
   printController("[DRIVE] Paired with controller", controllerMac, driveChannel);
+  startBattery();
   startMotors();
   startRadio(driveChannel);
   addPeer(controllerMac, driveChannel);
@@ -63,6 +64,7 @@ void loopDriveMode() {
   static uint32_t lastTelemetry  = 0;
 
   updateBattery();
+  updateMotors();
 
   // 1. Take the newest packet, if there is one, and act on it
   if (newPacketFlag) {
@@ -74,6 +76,7 @@ void loopDriveMode() {
 
     everReceived   = true;
     lastPacketTime = millis();
+    limitPower(command);
     setMotors(command.motor_A1, command.motor_A2, command.motor_B1, command.motor_B2);
     setWeaponAngle(command.weapon);
   }
@@ -99,6 +102,9 @@ void loopDriveMode() {
   if (linked)        showLed(batteryIsLow() ? LED_BATTERY_LOW : LED_CONNECTED);
   else if (mismatch) showLed(LED_MISMATCH);
   else               showLed(LED_NO_CONTROLLER);
+
+  // 5. Left on and forgotten? Save the battery.
+  sleepWhenForgotten(linked || mismatch);
 }
 
 // Returns true while our controller is sending another protocol version. Now and
