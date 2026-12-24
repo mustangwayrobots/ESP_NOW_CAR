@@ -1,8 +1,8 @@
 {
   "repo": "ESP_NOW_CAR",
   "repo_url": "https://github.com/mustangwayrobots/ESP_NOW_CAR",
-  "build_date": "2026-12-24 01:06",
-  "commit": "e207ea0",
+  "build_date": "2026-12-24 01:12",
+  "commit": "325f0c7",
   "core": "esp32 3.3.12",
   "boards": [
     {
