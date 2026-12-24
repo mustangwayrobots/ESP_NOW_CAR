@@ -160,7 +160,7 @@ Why not drive and coast (fast decay), as before Dec 24, 2026: the current then d
 
 The car cannot measure motor speed. It keeps a high estimate: at least the present power, falling to 1/e in 100 ms of full brake, or from full to zero in 1300 ms without a brake.
 
-With these rules, `VM` stayed at or below 6.5 V in 45 simulated situations with 8 typical motor and car combinations, and at or below 7.3 V with unusually strong or low-resistance motors. This is a simulation, not a measurement (O-19).
+With these rules, `VM` stayed at or below 6.5 V in 41 simulated situations with 8 combinations of a typical motor with a light to heavy car, and at or below 7.3 V when the motor values were varied further. This is a simulation, not a measurement (O-19).
 
 ### 7.5 Binding setup
 
