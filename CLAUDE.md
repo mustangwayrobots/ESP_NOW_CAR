@@ -19,6 +19,9 @@ Pushing to `main` makes GitHub Actions build every board version and publish the
 - Pin numbers live only in `HardwareConfig.h`. The board is chosen by uncommenting one `#define HARDWARE_Vx` line at the top of `ESP_NOW_CAR.ino` (V2, V3, V4). Commit with all of them commented out, because CI passes its own `-DHARDWARE_Vx`. CI finds the boards by scanning `HardwareConfig.h`, so a new `#elif defined(HARDWARE_V5)` block (with a `BOARD_DESCRIPTION` line for the flasher page) is all it takes to add a board to the flasher.
 - Web flashing must not erase the saved pairing: keep the separate-pieces flashing and `new_install_prompt_erase: true` in `.github/workflows/build.yml`.
 - `build.yml` and `flash/index.html` are shared, generic copies used by all Mustang Way Robots projects. Keep them identical across repos.
+- Flasher text for this project only goes in `flash/next-steps.json` (step 4, "What next"). Board photos go in `flash/boards/hardware_vX.jpg` and show up by themselves.
+- `flash/index.html` reads the install result from inside ESP Web Tools, so its version is pinned in `build.yml`. After changing the version, test an install and check that the page still jumps to "What next".
+- The first-hour guide for both robots lives only in the car's `README.md`. Its headings are linked from both flashers and the controller's README.
 - The ESP32-C3 allows at most 14 PWM bits. Check what `ledcAttach` returns; it fails without a message.
 - Photos: strip the metadata (GPS) and resize to about 1600 px before committing.
 - No extra libraries are used. If one is added, put a pinned copy in `libraries/` (CI uses only that).

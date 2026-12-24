@@ -4,12 +4,156 @@ An open-source, custom-designed remote-controlled (RC) car powered by the high-s
 
 Developed for high school STEM and robotics education, this project integrates a custom PCB mainboard, dual H-bridge motor drivers, 3D-printed chassis components, and custom N20 motor backplates into a rugged, modular robotics platform.
 
+![The car](docs/images/Assembled_Chassis.jpg)
+
+**Jump to:** [Start here](#-start-here-your-first-hour) · [LED meanings](#-what-the-cars-led-means) · [Troubleshooting](#-troubleshooting) · [Change the code](#-change-the-code) · [Hardware](#-hardware-gallery)
+
 ---
 
-## 📸 Media & Hardware Gallery
+## 🚀 Start here: your first hour
 
-### Assembled Chassis
-![Assembled Chassis](docs/images/Assembled_Chassis.jpg)
+You need a car, a [controller](https://github.com/mustangwayrobots/ESP_NOW_Controller), a USB-C **data** cable and a computer with **Chrome** or **Edge**. Are both robots already flashed and paired? Go to [step 6](#6-first-drive).
+
+Each robot has **two USB-C ports**. The one on the blue **charger board** only charges the battery. The one on the **ESP32 board** is for firmware.
+
+### 1. Charge both batteries
+
+1. Switch the robot **off**.
+2. Plug the USB-C cable into the blue **charger board**.
+3. One light on the charger means charging. The other light means full.
+
+**Battery safety:** stay nearby while a battery charges. Never use or charge a battery that is puffy, dented or hot. Switch the robot off and tell your teacher.
+
+### 2. Flash the car
+
+1. Switch the car **off** and lift its wheels off the table. A motor can turn while the firmware is being installed.
+2. Connect the USB cable to the port on the **ESP32 board**.
+3. Open the [car flasher](https://mustangwayrobots.github.io/ESP_NOW_CAR/flash/) and follow its steps.
+4. Pick your board version. Look at the ESP32 board and the booster:
+   * **V2:** ESP32-C3 SuperMini and a plain mini booster (not the MT3608)
+   * **V3:** ESP32-C3 SuperMini and MT3608 booster
+   * **V4:** ESP32-C3 Zero and SX1308 booster
+5. When asked **Erase device**, leave the box **unchecked**, so a saved pairing is kept.
+6. Unplug the cable when it is done.
+
+### 3. Flash the controller
+
+Do the same with the [controller flasher](https://mustangwayrobots.github.io/ESP_NOW_Controller/flash/). There is only one controller version.
+
+The car and the controller must run **matching firmware**. If you update one, update the other too.
+
+### 4. Calibrate the stick
+
+Unplug the controller and switch it on. A new controller shows **CALIBRATE**. Let go of the stick and press **SELECT**. This teaches the controller where the stick rests, so the car does not creep.
+
+### 5. Pair the car and the controller
+
+Pair one car at a time, right next to its controller. The car picks the controller with the strongest signal.
+
+1. Unplug the car's USB cable. While it is in, the switch cannot turn the car off and on.
+2. Hold the car's **bind button** while switching it on, then let go. The LED blinks **very fast** and the car waits 60 seconds. A car that has never been paired does this by itself.
+3. On the controller, press **SELECT** if it shows **NOT PAIRED**. Otherwise press **MENU** and choose **Pair a car**.
+4. The controller shows **Paired!** and the car's LED stays on without blinking. Both restart by themselves.
+
+You only do this once. The pairing survives power-off and web flashing.
+
+### 6. First drive
+
+1. Hold the car up, or put it on a stand, so the **wheels are in the air**. Keep fingers, hair and sleeves away from the wheels and the weapon.
+2. Switch both on. The controller shows **CONNECTED** and the car's battery voltage. If it says **Let go**, let go of the stick once.
+3. Push the stick **forward** a little and look at the wheels. Fix what is wrong in the controller's menu, one line at a time from the top. After each change, start again at the top.
+
+| With the stick pushed forward | Change in the menu |
+| :--- | :--- |
+| Both wheels turn backward | **Motor A dir** and **Motor B dir** |
+| Only the left wheel turns backward | **Motor A dir** |
+| Only the right wheel turns backward | **Motor B dir** |
+| Both turn forward, but the car steers left when you push right | **Swap motors** |
+
+4. Put the car on the floor with some space around it. For the first try, set **Max speed** to about 50%.
+5. The car drifts to one side? See [If the car does not drive straight](https://github.com/mustangwayrobots/ESP_NOW_Controller#if-the-car-does-not-drive-straight).
+
+| Control | What it does |
+| :--- | :--- |
+| Stick | Drive and steer |
+| Press the stick and push it sideways | Spin on the spot |
+| Hold **UP** | Weapon on |
+| **MENU** | Stop the car and open the settings |
+
+The car stops by itself when it loses the controller's signal.
+
+---
+
+## 💡 What the car's LED means
+
+Some ESP32 boards also have a small power light that is always on. Ignore that one.
+
+| LED | Colour on V4 | Meaning | What to do |
+| :--- | :--- | :--- | :--- |
+| Solid | Green | Connected | Drive! |
+| Solid with a short wink off | Orange | Connected, but the battery is low | Charge the car soon |
+| Slow blink | Yellow | No signal from the controller | Switch the controller on, or pair again |
+| Double blink, then a pause | Red | The controller has different firmware | Update both |
+| Very fast blink | Blue | Looking for a controller to pair with | Start pairing on the controller |
+| Medium blink for 3 seconds | Red | The pairing could not be saved | Pair again |
+
+---
+
+## 🔧 Troubleshooting
+
+| Problem | Try this |
+| :--- | :--- |
+| The car will not connect | Look the LED up in the table above. If it blinks slowly and the controller is on, pair them again. |
+| Pairing does nothing | Unplug the USB cable from the car first. The LED must blink **very fast**. Hold the bind button before you switch on, not after. |
+| The controller shows **FIRMWARE / Mismatch**, or the car's LED blinks twice, then pauses | Flash both, the car and the controller. |
+| It paired with someone else's controller | Move the other cars and controllers away, or switch them off, and pair again. |
+| Connected, but the wheels do not turn | Charge the car. On USB power alone the motors have no battery to run from, so switch the car on. Check **Max speed** in the controller's menu. |
+| The car creeps with nobody touching the stick | Choose **Calibrate stick** in the controller's menu. |
+| A motor spins every time you switch the car on | The wrong board version is probably installed. Switch the car off and flash the right one. |
+| The computer does not see the car | Use the port on the ESP32 board and try another cable. Many USB cables only charge. Then hold **BOOT**, tap **RST**, and let go of **BOOT**. |
+| You need to know which firmware is on the car | In the flasher, click the install button and pick the port, then choose **Logs & Console** and **Reset Device**. The first lines show the board and the build date. |
+
+The flasher page has more help under **Having trouble?**
+
+---
+
+## 💻 Change the code
+
+You cannot break anything for good. If your change does not work, the [flasher](https://mustangwayrobots.github.io/ESP_NOW_CAR/flash/) puts the club's firmware back.
+
+### Set up (once)
+
+1. Install [Arduino IDE](https://www.arduino.cc/en/software).
+2. Open **Tools > Board > Boards Manager**, search for `esp32`, and install **esp32 by Espressif Systems**, version **3.3.12**. If that version is not in the list, first paste this into **File > Preferences > Additional boards manager URLs**:
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+3. [Download the code](https://mustangwayrobots.github.io/ESP_NOW_CAR/flash/ESP_NOW_CAR.zip) and unzip it (on Windows: right-click, **Extract All**).
+4. Open the `ESP_NOW_CAR` folder and double-click `ESP_NOW_CAR.ino`. You should see all the files as tabs along the top.
+5. Near the top of that file, remove the `//` in front of **your** board (`HARDWARE_V2`, `HARDWARE_V3` or `HARDWARE_V4`). It will not build until you choose one.
+6. Choose **Tools > Board > esp32 > MakerGO ESP32 C3 SuperMini**. This is right for all three versions, also for the V4 with the Zero.
+
+No extra libraries are needed. Did you use GitHub's own **Download ZIP** button? Then rename the folder from `ESP_NOW_CAR-main` to `ESP_NOW_CAR` first. If Arduino IDE offers to create a folder and move the file, say no: the other tabs would be left behind.
+
+### Your first change
+
+1. Open the `StatusLed.ino` tab and find `case LED_NO_CONTROLLER:`.
+2. Change `now % 1000 < 500` to `now % 300 < 150`. The slow blink becomes a quick one.
+3. Switch the car off, lift the wheels, and plug the USB cable into the ESP32 board. Pick the port under **Tools > Port** and click **Upload** (the arrow).
+4. Leave the controller off and look at the LED of your paired car. It blinks faster.
+
+### Where to look
+
+| To change | Open |
+| :--- | :--- |
+| How the motors and weapon move | `Motors.ino` |
+| What the LED shows | `StatusLed.ino` |
+| What happens while driving, and when the signal is lost | `DriveMode.ino` |
+| How pairing works | `BindingMode.ino` |
+| Battery reading and the low-battery level | `Battery.ino` |
+| Pins for each board version | `HardwareConfig.h` |
+
+---
+
+## 📸 Hardware Gallery
 
 ### Custom N20 Motor Backplates
 ![N20 Motor Backplate](docs/images/N20_BackPlate.jpg)
@@ -55,73 +199,13 @@ Developed for high school STEM and robotics education, this project integrates a
 
 ---
 
-## ⚡ Firmware Installation & Web Flashing
-
-1. Lift the wheels off the table. The wrong board version can make a motor spin.
-2. Connect a USB-C **data** cable to the port on the **ESP32 board**. The other USB-C port, on the blue charger board, only charges the battery.
-3. Open the [Firmware Flasher](https://mustangwayrobots.github.io/ESP_NOW_CAR/flash/) in **Chrome** or **Edge** on a computer.
-4. Pick your board version: look at the ESP32 board and the booster.
-   * **V2:** ESP32-C3 SuperMini and a plain mini booster (not the MT3608)
-   * **V3:** ESP32-C3 SuperMini and MT3608 booster
-   * **V4:** ESP32-C3 Zero and SX1308 booster
-5. Click **Install Firmware** and pick the board's port. When asked **Erase device?**, leave the box **unchecked** so your pairing is kept.
-6. The car and its controller must run matching firmware (same protocol version). After updating one, update the other too.
-
-### Pairing
-
-Pair one car at a time, with the car right next to its controller. The car picks the controller with the strongest signal.
-
-1. Hold the **bind button** on the car while switching it on, then let go. The LED blinks very fast and the car waits 60 seconds. A car that has never been paired does this by itself.
-2. On the controller, open the menu and choose **Pair a car**. If it shows NOT PAIRED, press **SELECT**. Holding **MENU** while switching the controller on also works, and is the only way on controllers with older firmware.
-3. When it works, the car's LED stays solid for 1.5 seconds and the controller shows **Paired!** Both then restart. The pairing survives power-off and web flashing.
-
-### What the car's LED means
-
-| LED | Colour on V4 | Meaning | What to do |
-| :--- | :--- | :--- | :--- |
-| Solid | Green | Connected | Drive! |
-| Solid with a short wink off | Orange | Connected, but the battery is low | Charge the car soon |
-| Slow blink | Yellow | No signal from the controller | Switch the controller on, or pair again |
-| Double blink, then a pause | Red | The controller has different firmware | Update both |
-| Very fast blink | Blue | Looking for a controller to pair with | Start pairing on the controller |
-| Medium blink for 3 seconds | Red | The pairing could not be saved | Pair again |
-
-### Troubleshooting
-
-| Problem | Try this |
-| :--- | :--- |
-| The car will not connect | Look the LED up in the table above. If it blinks slowly and the controller is on, pair them again. |
-| It paired with someone else's controller | Move the other cars and controllers away, or switch them off, and pair again. |
-| The computer does not see the car | Use the port on the ESP32 board and try another cable. Many USB cables only charge. Then hold **BOOT**, tap **RST**, and let go of **BOOT**. |
-| A motor spins as soon as the car is on | The wrong board version is probably installed. Switch the car off and flash the right one. |
-| You need to know which firmware is on the car | Open the Arduino Serial Monitor and press **RST**. The first lines show the build date. |
-
-### Changing the code
-
-| To change | Open |
-| :--- | :--- |
-| How the motors and weapon move | `Motors.ino` |
-| What the LED shows | `StatusLed.ino` |
-| What happens while driving, and when the signal is lost | `DriveMode.ino` |
-| How pairing works | `BindingMode.ino` |
-| Battery reading and the low-battery level | `Battery.ino` |
-| Pins for each board version | `HardwareConfig.h` |
-
-### Building in Arduino IDE
-
-* **Board:** MakerGO ESP32 C3 SuperMini · **Core:** esp32 3.3.12 (Boards Manager)
-* Open `ESP_NOW_CAR.ino`. Near the top, remove the `//` in front of your board (`HARDWARE_V2`, `HARDWARE_V3` or `HARDWARE_V4`). It will not build until you choose one.
-* No extra libraries are needed.
-
----
-
 ## 📁 Repository Layout
 
 | Path | Contents |
 | :--- | :--- |
 | `*.ino`, `*.h` | The firmware (Arduino sketch). `Protocol.h` must match the controller repo's copy exactly. |
 | `docs/` | Functional specifications and images |
-| `flash/` | Web flasher page (GitHub Pages) |
+| `flash/` | Web flasher page (GitHub Pages), its board pictures and its "What next" list |
 | `.github/workflows/build.yml` | Builds every board version and publishes the flasher on each push |
 | `CHANGELOG.md` | What changed, by date |
 | `LICENSE` | MIT License |

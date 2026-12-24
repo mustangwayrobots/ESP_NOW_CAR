@@ -33,6 +33,20 @@ Cars that are already paired stay paired. Until both are updated, the car's LED 
 ### README
 - Added an LED table and troubleshooting. The photos are smaller and no longer contain location data.
 
+### Web flasher, second update
+- Pick your board from cards with pictures (V2 and V4 so far).
+- **Works on more school networks.** The installer now comes from our own page instead of unpkg.com. If it cannot load, the page says so. Before, the Install button did nothing.
+- The install steps match every window you see, and the page points to **What next** when it is done: unplug, flash the other robot, pair.
+- **Having trouble?** lists the real error messages with a fix for each.
+- Installing ends about 10 seconds sooner, and always uses the newest build, never one the browser kept.
+- **Download the code (ZIP)** gives a folder that Arduino IDE opens right away.
+- The build time is shown in your own time zone.
+
+### README, second update
+- New **Start here** guide: the first hour with the car and the controller, from charging to the first drive, with a table for wheels that turn the wrong way.
+- New **Change the code** guide: setting up Arduino IDE, a first change to try, and where to look.
+- More troubleshooting, and battery safety.
+
 ## 2026-11-12
 
 ### Protocol version 2 (update the controller at the same time)

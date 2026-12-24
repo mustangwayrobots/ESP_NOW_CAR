@@ -1,0 +1,7 @@
+[
+  { "text": "Unplug the USB cable, then switch the car on. While the cable is in, the switch cannot turn the car off." },
+  { "text": "The controller needs the same new firmware.", "link": "https://mustangwayrobots.github.io/ESP_NOW_Controller/flash/", "link_text": "Flash the controller" },
+  { "text": "New car? Its LED blinks very fast, because it is waiting to be paired.", "link": "https://github.com/mustangwayrobots/ESP_NOW_CAR#5-pair-the-car-and-the-controller", "link_text": "How to pair" },
+  { "text": "Paired before? Switch the controller on. The LED stops blinking when they are connected." },
+  { "text": "First time?", "link": "https://github.com/mustangwayrobots/ESP_NOW_CAR#-start-here-your-first-hour", "link_text": "Follow the first-hour guide" }
+]
