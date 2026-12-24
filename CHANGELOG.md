@@ -57,7 +57,7 @@ Cars that are already paired stay paired. Until both are updated, the car's LED 
 - Added an LED table and troubleshooting. The photos are smaller and no longer contain location data.
 
 ### Web flasher, second update
-- Pick your board from cards with pictures (V2 and V4 so far).
+- Pick your board from cards with pictures (V2, V3 and V4).
 - **Works on more school networks.** The installer now comes from our own page instead of unpkg.com. If it cannot load, the page says so. Before, the Install button did nothing.
 - The install steps match every window you see, and the page points to **What next** when it is done: unplug, flash the other robot, pair.
 - **Having trouble?** lists the real error messages with a fix for each.
