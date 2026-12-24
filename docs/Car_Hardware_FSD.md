@@ -116,7 +116,7 @@ Severity is my estimate.
 | H-06 | High | **The power switch is rated 300 mA** in the library entry for the V4 part (SS12F44G4), but it carries the whole battery current into the boost converter. One motor and the servo can pull well over 1 A from the cell (see the rule of thumb in Section 4). An overloaded slide switch heats, gains resistance and drops voltage, which can reset the MCU. Check the datasheet and consider a higher-rated switch. |
 | H-02 | Medium | **Peak current.** Two stalled N20 motors plus the servo on a 5.5 V boost can draw more than a 500 mAh protected cell supplies. That can trip the cell's protection circuit or brown out the 3.3 V rail. |
 | H-01 | Medium | **Charge current.** TP4056 modules usually default to 1 A, which is 2C for a 500 mAh cell. Check the small programming resistor on the module ("122" is about 1 A, "242" is about 500 mA). |
-| H-05 | Medium | **Regulator part is unclear.** The symbol says HT7833 (3.3 V) but the part's manufacturer field says "78L05 TO92" (a 5 V regulator, which cannot work from a 1S cell). Check the part actually fitted and its pin order. |
+| H-05 | Medium | **V4 regulator part is unclear.** V3 is confirmed to use the HT7833. On V4 the symbol says HT7833 (3.3 V) but the part's manufacturer field says "78L05 TO92" (a 5 V regulator, which cannot work from a 1S cell). Check the part actually fitted and its pin order. |
 | H-07 | Medium | **No capacitors are drawn.** A LDO usually wants input and output capacitors, and a motor driver wants bulk capacitance on its supply. Check the LDO datasheet, and consider about 100 to 470 µF near the DRV8833 supply and 1 µF or more at the LDO. |
 | H-03 | Low | **V4 3.3 V rail.** The LDO feeds the Zero's 3V3 pin while the 5V pin is unused. If USB is plugged in with the switch on, two regulators feed the same rail. Unplug the battery switch when using USB, or check the Zero's documentation. |
 | H-08 | Low | **Motor driver is always enabled** (EEP on `VM`) and its fault output is not wired. Firmware cannot see an over-current fault. |
@@ -124,7 +124,7 @@ Severity is my estimate.
 
 ## 10. Open Questions
 
-1. Which regulator is actually fitted (H-05), and where does it get its pin order from?
+1. Which regulator is actually fitted on V4 (H-05), and where does it get its pin order from?
 2. Which slide switch is actually fitted, and is its current rating really 300 mA (H-06)?
 3. N20 stall current from the datasheet or a meter. Optional for now.
 4. TP4056 programming resistor marking (H-01).
