@@ -19,7 +19,7 @@
 
 #if defined(HARDWARE_V3)
   #define BOARD_VERSION_STR "ESP32-C3 RC Receiver V3 Layout"
-  #define BOARD_DESCRIPTION "ESP32-C3 SuperMini module, with a small 3-legged regulator"
+  #define BOARD_DESCRIPTION "ESP32-C3 SuperMini and MT3608 booster"
   #define STATUS_LED        8
   #define STATUS_LED_ACTIVE_LOW
   #define A1Pin             1
@@ -32,7 +32,7 @@
 
 #elif defined(HARDWARE_V4)
   #define BOARD_VERSION_STR "ESP32-C3 RC Receiver V4 Layout"
-  #define BOARD_DESCRIPTION "ESP32-C3 Zero module, colour LED"
+  #define BOARD_DESCRIPTION "ESP32-C3 Zero and SX1308 booster"
   #define STATUS_LED        10  // WS2812 RGB LED on the ESP32-C3 Zero module
   #define STATUS_LED_RGB
   #define STATUS_LED_COLOR_ORDER LED_COLOR_ORDER_RGB  // same as the core's own ESP32-C3 Zero board
@@ -46,7 +46,7 @@
 
 #elif defined(HARDWARE_V2)
   #define BOARD_VERSION_STR "ESP32-C3 RC Receiver V2.0 (Legacy)"
-  #define BOARD_DESCRIPTION "ESP32-C3 SuperMini module, no 3-legged regulator"
+  #define BOARD_DESCRIPTION "ESP32-C3 SuperMini and a plain mini booster (not the MT3608)"
   #define STATUS_LED        8
   #define STATUS_LED_ACTIVE_LOW
   #define A1Pin             1

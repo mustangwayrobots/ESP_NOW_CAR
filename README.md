@@ -60,7 +60,10 @@ Developed for high school STEM and robotics education, this project integrates a
 1. Lift the wheels off the table. The wrong board version can make a motor spin.
 2. Connect a USB-C **data** cable to the port on the **ESP32 board**. The other USB-C port, on the blue charger board, only charges the battery.
 3. Open the [Firmware Flasher](https://mustangwayrobots.github.io/ESP_NOW_CAR/flash/) in **Chrome** or **Edge** on a computer.
-4. Pick your board version: **V2** and **V3** have an ESP32-C3 SuperMini (V3 also has a small 3-legged regulator), **V4** has an ESP32-C3 Zero with a colour LED.
+4. Pick your board version: look at the ESP32 board and the booster.
+   * **V2:** ESP32-C3 SuperMini and a plain mini booster (not the MT3608)
+   * **V3:** ESP32-C3 SuperMini and MT3608 booster
+   * **V4:** ESP32-C3 Zero and SX1308 booster
 5. Click **Install Firmware** and pick the board's port. When asked **Erase device?**, leave the box **unchecked** so your pairing is kept.
 6. The car and its controller must run matching firmware (same protocol version). After updating one, update the other too.
 
