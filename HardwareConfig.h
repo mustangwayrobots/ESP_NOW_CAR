@@ -2,12 +2,15 @@
  * ==============================================================================
  * HardwareConfig.h - Multi-Revision Pin Layout Definitions
  * ==============================================================================
- * The board is chosen at the top of ESP_NOW_CAR.ino (one line to edit).
- * A build that passes -DHARDWARE_Vx (like the GitHub flasher build) overrides it.
+ * The board is chosen at the top of ESP_NOW_CAR.ino. The GitHub flasher build
+ * chooses it by passing -DHARDWARE_Vx.
  *
  * Status LED type, one per board:
  *   STATUS_LED_ACTIVE_LOW  plain LED, ON when the pin is LOW
- *   STATUS_LED_RGB         WS2812 RGB LED (needs rgbLedWrite, not digitalWrite)
+ *   STATUS_LED_RGB         WS2812 colour LED (also set STATUS_LED_COLOR_ORDER)
+ *
+ * BOARD_DESCRIPTION is shown on the web flasher page, so students can tell the
+ * boards apart.
  *
  * Radio channels are not set here: see Protocol.h (pairing) and the saved
  * pairing (driving).
@@ -16,6 +19,7 @@
 
 #if defined(HARDWARE_V3)
   #define BOARD_VERSION_STR "ESP32-C3 RC Receiver V3 Layout"
+  #define BOARD_DESCRIPTION "ESP32-C3 SuperMini module, with a small 3-legged regulator"
   #define STATUS_LED        8
   #define STATUS_LED_ACTIVE_LOW
   #define A1Pin             1
@@ -28,8 +32,10 @@
 
 #elif defined(HARDWARE_V4)
   #define BOARD_VERSION_STR "ESP32-C3 RC Receiver V4 Layout"
+  #define BOARD_DESCRIPTION "ESP32-C3 Zero module, colour LED"
   #define STATUS_LED        10  // WS2812 RGB LED on the ESP32-C3 Zero module
   #define STATUS_LED_RGB
+  #define STATUS_LED_COLOR_ORDER LED_COLOR_ORDER_RGB  // same as the core's own ESP32-C3 Zero board
   #define A1Pin             6
   #define A2Pin             7
   #define B1Pin             3
@@ -40,6 +46,7 @@
 
 #elif defined(HARDWARE_V2)
   #define BOARD_VERSION_STR "ESP32-C3 RC Receiver V2.0 (Legacy)"
+  #define BOARD_DESCRIPTION "ESP32-C3 SuperMini module, no 3-legged regulator"
   #define STATUS_LED        8
   #define STATUS_LED_ACTIVE_LOW
   #define A1Pin             1
@@ -51,5 +58,5 @@
   #define BATTERY_ADC_PIN   3
 
 #else
-  #error "No board chosen. Set the board line at the top of ESP_NOW_CAR.ino."
+  #error "No board chosen. At the top of ESP_NOW_CAR.ino, remove the // in front of your board."
 #endif
