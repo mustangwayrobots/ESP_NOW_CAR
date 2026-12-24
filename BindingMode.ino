@@ -6,15 +6,16 @@
  *             listening for 1 more second and choose the controller with the
  *             strongest signal. In a full classroom that is normally the one
  *             right next to the car.
- * 2. ANSWER   Answer that controller every 100 ms until it confirms (up to 15 s).
+ * 2. ANSWER   Answer that controller every 100 ms until it confirms (up to 5 s). If it
+ *             does not, it probably paired with another car, so go back to step 1.
  * 3. SAVE     Save the controller's address and drive channel, show the result on
  *             the LED, and restart into Drive Mode.
  *
- * If a time limit runs out, the car restarts and any old pairing is kept.
+ * After 60 s without success the car restarts, and any old pairing is kept.
  */
-const uint32_t BIND_WAIT_MS      = 60000;   // wait this long for a first request
+const uint32_t BIND_WAIT_MS      = 60000;   // wait this long for a request
 const uint32_t BIND_COMPARE_MS   = 1000;    // then compare controllers for this long
-const uint32_t BIND_CONFIRM_MS   = 15000;   // wait this long for the confirmation
+const uint32_t BIND_CONFIRM_MS   = 5000;    // wait this long for the confirmation
 const uint32_t ACK_SEND_MS       = 100;     // time between answers
 const uint32_t RESULT_SHOW_MS    = 1500;    // show success this long
 const uint32_t FAILURE_SHOW_MS   = 3000;    // show a failure this long
@@ -85,7 +86,7 @@ void loopBindingMode() {
     // --- Step 1: LISTEN ---
     if (!candidateHeard) {
       if (millis() - startTime > BIND_WAIT_MS) {
-        Serial.println("[BIND] No controller asked to pair within 60 s. Restarting...");
+        Serial.println("[BIND] Not paired within 60 s. Restarting...");
         ESP.restart();
       }
       return;
@@ -110,8 +111,15 @@ void loopBindingMode() {
 
   // --- Step 2: ANSWER ---
   if (millis() - chosenTime > BIND_CONFIRM_MS) {
-    Serial.println("[BIND] The controller did not confirm within 15 s. Restarting...");
-    ESP.restart();
+    Serial.println("[BIND] That controller did not confirm. Listening again...");
+    portENTER_CRITICAL(&rxMux);
+    if (!pairConfirmed) {        // unless the confirmation came in just now
+      candidateHeard   = false;
+      controllerChosen = false;
+      comparing        = false;
+    }
+    portEXIT_CRITICAL(&rxMux);
+    return;
   }
   if (millis() - lastAnswer >= ACK_SEND_MS) {
     lastAnswer = millis();
