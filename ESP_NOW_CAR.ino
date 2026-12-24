@@ -1,82 +1,97 @@
 /**
  * ==============================================================================
- * ESP-NOW RC Receiver Core (Multi-Hardware Platform)    
+ * ESP NOW CAR - firmware for the Mustang Way Robots RC car (ESP32-C3)
  * ==============================================================================
+ * Start here. This file picks the board, starts everything up, and then runs
+ * one of two modes over and over:
+ *
+ *   Drive Mode    (DriveMode.ino)    listens to the paired controller and drives
+ *   Binding Mode  (BindingMode.ino)  pairs the car with a new controller
+ *
+ * Want to change how the car moves? Look in Motors.ino.
+ * Want to change the lights?        Look in StatusLed.ino.
  */
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
-#include <Preferences.h> 
+#include <Preferences.h>
 
-// --- Board choice: change HARDWARE_V2 below to HARDWARE_V3 or HARDWARE_V4 ---
-// (A build that passes -DHARDWARE_Vx, like the GitHub flasher build, overrides this.)
-#if !defined(HARDWARE_V2) && !defined(HARDWARE_V3) && !defined(HARDWARE_V4)
-  #define HARDWARE_V2
+// --- Board choice: remove the // in front of YOUR board, and only that one ---
+// (The web flasher build chooses the board by itself, so leave all three as
+//  comments when you save your work to GitHub.)
+//#define HARDWARE_V2     // ESP32-C3 SuperMini
+//#define HARDWARE_V3     // ESP32-C3 SuperMini
+//#define HARDWARE_V4     // ESP32-C3 Zero (colour LED)
+
+#if (defined(HARDWARE_V2) + defined(HARDWARE_V3) + defined(HARDWARE_V4)) > 1
+  #error "More than one board chosen. Keep only one HARDWARE line at the top of ESP_NOW_CAR.ino."
 #endif
-#include "HardwareConfig.h" 
+#include "HardwareConfig.h"
 #include "Protocol.h"        // Packet layout shared with the controller (keep both copies identical)
 
-Preferences nvStorage; 
+const bool DEBUG_MODE = true;   // true = print extra detail to the Serial Monitor
 
-const bool DEBUG_MODE = true; 
+// What the status LED can say. The patterns themselves are in StatusLed.ino.
+enum LedPattern {
+  LED_NO_CONTROLLER,   // waiting for the paired controller
+  LED_CONNECTED,       // controller connected, battery fine
+  LED_BATTERY_LOW,     // controller connected, battery needs charging
+  LED_MISMATCH,        // controller has different firmware
+  LED_PAIRING,         // looking for a controller to pair with
+  LED_PAIR_OK,         // pairing saved
+  LED_PAIR_FAILED      // pairing could not be saved
+};
 
-bool NormalMode                     = true;
-volatile bool NewDataFlag           = false; 
-volatile bool ReceiveBindingComplete = false; // Set by the binding receive callback when a controller is captured
-volatile bool HandshakeConfirmed    = false;  // Set true when the controller confirms (PKT_BIND_CONFIRM)
-volatile bool MismatchFlag          = false;  // Set when our controller sends a packet in another protocol version
+bool    driveModeActive = true;   // false = Binding Mode
+uint8_t controllerMac[6];         // the controller this car is paired with
 
-RC_Packet_Structure SendingData;   
-RC_Packet_Structure ReceivingData;  // Written by the radio callback, read by the loop (guard with rxMux)
-uint8_t capturedRemoteMac[6];       // Written once by the binding callback before ReceiveBindingComplete is set
-uint8_t capturedChannel = 0;        // Drive channel asked for in that bind request
-uint8_t cachedRemoteMac[6];        
-
-// Lock shared by the radio callback and the loop, so a packet is never read half-copied
+// Lock shared by the radio callbacks and the loop, so data is never read half-copied
 portMUX_TYPE rxMux = portMUX_INITIALIZER_UNLOCKED;
 
-void setupNormalMode();   void setupBindingMode();
-void loopNormalMode();    void loopBindingMode();
-bool readStoredMac(uint8_t* macOut);
-uint8_t readStoredChannel();
-bool writeStoredPairing(const uint8_t* macIn, uint8_t channel);
-void initStatusLed();
-void setStatusLed(bool on);
+// The flasher build passes the commit it was built from. A build made in Arduino IDE has none.
+#ifndef BUILD_COMMIT
+  #define BUILD_COMMIT local
+#endif
+#define TO_TEXT_(x) #x
+#define TO_TEXT(x)  TO_TEXT_(x)
 
 void setup() {
-  Serial.begin(115200); 
-  analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db); 
-  delay(50); 
+  motorsOff();   // first of all, so the motors cannot twitch while the rest starts up
 
-  pinMode(A1Pin, OUTPUT); digitalWrite(A1Pin, LOW);
-  pinMode(A2Pin, OUTPUT); digitalWrite(A2Pin, LOW);
-  pinMode(B1Pin, OUTPUT); digitalWrite(B1Pin, LOW);
-  pinMode(B2Pin, OUTPUT); digitalWrite(B2Pin, LOW);
-  pinMode(WeaponPin, OUTPUT); digitalWrite(WeaponPin, LOW);
+  Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(5);   // never let a stuck Serial Monitor hold up the car
+#endif
+  pinMode(BindPin, INPUT_PULLUP);
+  startStatusLed();
+  delay(100);                 // let the button's pull-up settle
 
   Serial.println("\n=============================================");
-  Serial.printf("[SYS] %s Mounted\n", BOARD_VERSION_STR);
+  Serial.printf("[SYS] %s\n", BOARD_VERSION_STR);
+  Serial.printf("[SYS] Firmware built %s (%s), protocol v%d\n", __DATE__, TO_TEXT(BUILD_COMMIT), PROTOCOL_VERSION);
   Serial.println("=============================================");
 
-  initStatusLed();   // LED starts OFF (StatusLed.ino)
-  pinMode(BindPin, INPUT_PULLUP);
+  bool    bindButtonHeld = (digitalRead(BindPin) == LOW);
+  uint8_t driveChannel   = 0;
 
-  delay(50); 
-  if (digitalRead(BindPin) == LOW) {
-    Serial.println("[SYS] Bind button detected LOW at startup! Entering Binding Mode...");
-    NormalMode = false;
-    setupBindingMode();
-  } else {
-    Serial.println("[SYS] Booting straight to Normal Mode.");
-    setupNormalMode();      
+  if (bindButtonHeld) {
+    Serial.println("[SYS] Bind button is held. Starting Binding Mode.");
+    driveModeActive = false;
+  } else if (!readPairing(controllerMac, driveChannel)) {
+    Serial.println("[SYS] Not paired yet. Starting Binding Mode.");
+    driveModeActive = false;
   }
+
+  if (driveModeActive) setupDriveMode(driveChannel);
+  else                 setupBindingMode();
+
+  // If loop() ever gets stuck, restart the car after 5 seconds instead of
+  // leaving the motors running.
+  enableLoopWDT();
 }
 
 void loop() {
-  yield(); 
-  if (NormalMode) {
-    loopNormalMode(); 
-  } else {
-    loopBindingMode();
-  }
+  if (driveModeActive) loopDriveMode();
+  else                 loopBindingMode();
+  delay(1);   // a short rest saves battery; packets only arrive every 20 ms or so
 }

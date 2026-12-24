@@ -1,44 +1,58 @@
 /**
  * ==============================================================================
- * Storage.ino (Professional Non-Volatile Storage Engine)
+ * Storage.ino - Remembers the paired controller while the power is off
  * ==============================================================================
+ * The pairing is one 7-byte record: the controller's MAC address (6 bytes) and
+ * the drive channel (1 byte). One record means it is saved completely or not at all.
+ *
+ * Older firmware used two records, "controller_mac" and "drive_ch". They are
+ * still read, so cars paired before this change stay paired.
  */
+Preferences nvStorage;
+const char *STORAGE_NAME = "rc_car";
 
-bool readStoredMac(uint8_t* macOut) {
-  nvStorage.begin("rc_car", true); 
-  size_t bytesRead = nvStorage.getBytes("controller_mac", macOut, 6);
-  nvStorage.end(); 
-
-  if (bytesRead == 6) {
-    return true; 
-  }
-  
-  memset(macOut, 0, 6);
-  return false;
+bool isUsableMac(const uint8_t *mac) {
+  for (int i = 0; i < 6; i++) if (mac[i] != 0) return true;
+  return false;   // all zeros
 }
 
-// The drive channel saved at pairing (1, 6 or 11). Returns 0 if none is saved,
-// for example a pairing made by older firmware that did not save the channel.
-uint8_t readStoredChannel() {
-  nvStorage.begin("rc_car", true);
-  uint8_t channel = nvStorage.getUChar("drive_ch", 0);
+// The oldest pairings have no saved channel. Both sides then work it out from the controller's MAC.
+uint8_t channelFromMac(const uint8_t *mac) {
+  const uint8_t channels[] = { 1, 6, 11 };
+  return channels[mac[5] % 3];
+}
+
+// Reads the saved pairing. Returns false if the car has never been paired.
+bool readPairing(uint8_t *macOut, uint8_t &channelOut) {
+  uint8_t record[7] = {};
+
+  nvStorage.begin(STORAGE_NAME, true);   // true = read only
+  if (nvStorage.isKey("pairing")) {
+    nvStorage.getBytes("pairing", record, sizeof(record));
+  } else if (nvStorage.isKey("controller_mac")) {
+    nvStorage.getBytes("controller_mac", record, 6);
+    record[6] = nvStorage.getUChar("drive_ch", 0);
+  }
   nvStorage.end();
-  return channel;
+
+  if (!isUsableMac(record)) return false;
+  memcpy(macOut, record, 6);
+  channelOut = isDriveChannel(record[6]) ? record[6] : channelFromMac(record);
+  return true;
 }
 
-// Saves the controller MAC and the drive channel. Returns true if both were written.
-bool writeStoredPairing(const uint8_t* macIn, uint8_t channel) {
-  if (DEBUG_MODE) Serial.println("[NVS] Writing verified Controller MAC and drive channel to flash...");
-  
-  nvStorage.begin("rc_car", false); 
-  size_t macBytes = nvStorage.putBytes("controller_mac", macIn, 6);
-  size_t chBytes  = nvStorage.putUChar("drive_ch", channel);
-  nvStorage.end(); 
-  
-  if (macBytes != 6 || chBytes != 1) {
-    Serial.println("[ERR] Flash write FAILED. The old pairing (if any) is kept.");
-    return false;
+// Saves a pairing. Returns false if it could not be saved; the old pairing is then kept.
+bool writePairing(const uint8_t *mac, uint8_t channel) {
+  uint8_t record[7];
+  memcpy(record, mac, 6);
+  record[6] = channel;
+
+  nvStorage.begin(STORAGE_NAME, false);
+  bool saved = nvStorage.putBytes("pairing", record, sizeof(record)) == sizeof(record);
+  if (saved) {   // the old records are out of date now
+    if (nvStorage.isKey("controller_mac")) nvStorage.remove("controller_mac");
+    if (nvStorage.isKey("drive_ch"))       nvStorage.remove("drive_ch");
   }
-  if (DEBUG_MODE) Serial.println("[NVS] Storage transaction completed safely.");
-  return true;
+  nvStorage.end();
+  return saved;
 }
