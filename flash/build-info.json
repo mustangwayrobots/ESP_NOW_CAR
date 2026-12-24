@@ -1,26 +1,30 @@
 {
   "repo": "ESP_NOW_CAR",
   "repo_url": "https://github.com/mustangwayrobots/ESP_NOW_CAR",
-  "build_date": "2026-12-24 01:32",
-  "commit": "64348d9",
+  "build_date": "2026-12-24 02:33",
+  "commit": "dff7b2a",
   "core": "esp32 3.3.12",
+  "code_zip": "ESP_NOW_CAR.zip",
   "boards": [
     {
       "id": "HARDWARE_V2",
       "label": "Hardware V2",
       "description": "ESP32-C3 SuperMini and a plain mini booster (not the MT3608)",
+      "photo": "boards/hardware_v2.jpg",
       "manifest": "manifest_hardware_v2.json"
     },
     {
       "id": "HARDWARE_V3",
       "label": "Hardware V3",
       "description": "ESP32-C3 SuperMini and MT3608 booster",
+      "photo": "",
       "manifest": "manifest_hardware_v3.json"
     },
     {
       "id": "HARDWARE_V4",
       "label": "Hardware V4",
       "description": "ESP32-C3 Zero and SX1308 booster",
+      "photo": "boards/hardware_v4.jpg",
       "manifest": "manifest_hardware_v4.json"
     }
   ]
