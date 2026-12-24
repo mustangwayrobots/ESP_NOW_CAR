@@ -1,26 +1,26 @@
 {
   "repo": "ESP_NOW_CAR",
   "repo_url": "https://github.com/mustangwayrobots/ESP_NOW_CAR",
-  "build_date": "2026-12-24 01:12",
-  "commit": "325f0c7",
+  "build_date": "2026-12-24 01:32",
+  "commit": "64348d9",
   "core": "esp32 3.3.12",
   "boards": [
     {
       "id": "HARDWARE_V2",
       "label": "Hardware V2",
-      "description": "ESP32-C3 SuperMini module, no 3-legged regulator",
+      "description": "ESP32-C3 SuperMini and a plain mini booster (not the MT3608)",
       "manifest": "manifest_hardware_v2.json"
     },
     {
       "id": "HARDWARE_V3",
       "label": "Hardware V3",
-      "description": "ESP32-C3 SuperMini module, with a small 3-legged regulator",
+      "description": "ESP32-C3 SuperMini and MT3608 booster",
       "manifest": "manifest_hardware_v3.json"
     },
     {
       "id": "HARDWARE_V4",
       "label": "Hardware V4",
-      "description": "ESP32-C3 Zero module, colour LED",
+      "description": "ESP32-C3 Zero and SX1308 booster",
       "manifest": "manifest_hardware_v4.json"
     }
   ]
