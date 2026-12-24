@@ -148,12 +148,6 @@ void updateMotors() {
   if (moving && motorA.ready() && motorB.ready()) softStart = false;
 }
 
-// The highest power that either motor gets right now, 0 to 255. While the car eases off
-// this is higher than the last packet asked for.
-int highestMotorPower() {
-  return max(motorA.power, motorB.power);
-}
-
 // The four motor values from a packet, 0 to 255 each
 void setMotors(int a1, int a2, int b1, int b2) {
   motorA.target = signedPower(a1, a2);
