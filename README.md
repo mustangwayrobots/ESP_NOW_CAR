@@ -26,6 +26,8 @@ Each robot has **two USB-C ports**. The one on the blue **charger board** only c
 
 ### 2. Flash the car
 
+**Newly built car, or a new booster?** First have your teacher check the booster with a multimeter: its output must be **5.5 V**. The car brakes with its motors, and with a higher setting that can damage the motor driver.
+
 1. Switch the car **off** and lift its wheels off the table. A motor can turn while the firmware is being installed.
 2. Connect the USB cable to the port on the **ESP32 board**.
 3. Open the [car flasher](https://mustangwayrobots.github.io/ESP_NOW_CAR/flash/) and follow its steps.
@@ -50,7 +52,7 @@ Unplug the controller and switch it on. A new controller shows **CALIBRATE**. Le
 
 ### 5. Pair the car and the controller
 
-Pair one car at a time, right next to its controller. The car picks the controller with the strongest signal.
+Pair one car at a time, right next to its controller. The car and the controller each pick the strongest signal.
 
 1. Unplug the car's USB cable. While it is in, the switch cannot turn the car off and on.
 2. Hold the car's **bind button** while switching it on, then let go. The LED blinks **very fast** and the car waits 60 seconds. A car that has never been paired does this by itself.
@@ -67,9 +69,9 @@ You only do this once. The pairing survives power-off and web flashing.
 
 | With the stick pushed forward | Change in the menu |
 | :--- | :--- |
-| Both wheels turn backward | **Motor A dir** and **Motor B dir** |
-| Only the left wheel turns backward | **Motor A dir** |
-| Only the right wheel turns backward | **Motor B dir** |
+| Both wheels turn backward | **Left wheel** and **Right wheel** |
+| Only the left wheel turns backward | **Left wheel** |
+| Only the right wheel turns backward | **Right wheel** |
 | Both turn forward, but the car steers left when you push right | **Swap motors** |
 
 4. Put the car on the floor with some space around it. For the first try, set **Max speed** to about 50%.
@@ -78,11 +80,13 @@ You only do this once. The pairing survives power-off and web flashing.
 | Control | What it does |
 | :--- | :--- |
 | Stick | Drive and steer |
-| Press the stick and push it sideways | Spin on the spot |
+| Press the stick and push it sideways | Spin on the spot. Push farther to spin faster. |
 | Hold **UP** | Weapon on |
 | **MENU** | Stop the car and open the settings |
 
-The car stops by itself when it loses the controller's signal.
+The car brakes when you let go of the stick, and stops by itself when it loses the controller's signal.
+
+Left on without a controller for 10 minutes, the car goes to sleep. The controller dims its screen after 1 minute without a touch and sleeps after 10 minutes. Neither sleeps while it is connected to a computer.
 
 ---
 
@@ -96,6 +100,7 @@ Some ESP32 boards also have a small power light that is always on. Ignore that o
 | Solid with a short wink off | Orange | Connected, but the battery is low | Charge the car soon |
 | Slow blink | Yellow | No signal from the controller | Switch the controller on, or pair again |
 | Double blink, then a pause | Red | The controller has different firmware | Update both |
+| Off, with the switch on | Off | Asleep after 10 minutes without a controller, or the battery is empty | Switch it off and on. Still dark? Charge it. |
 | Very fast blink | Blue | Looking for a controller to pair with | Start pairing on the controller |
 | Medium blink for 3 seconds | Red | The pairing could not be saved | Pair again |
 
@@ -110,6 +115,10 @@ Some ESP32 boards also have a small power light that is always on. Ignore that o
 | The controller shows **FIRMWARE / Mismatch**, or the car's LED blinks twice, then pauses | Flash both, the car and the controller. |
 | It paired with someone else's controller | Move the other cars and controllers away, or switch them off, and pair again. |
 | Connected, but the wheels do not turn | Charge the car. On USB power alone the motors have no battery to run from, so switch the car on. Check **Max speed** in the controller's menu. |
+| The car only moves when you push the stick far, or jumps when it starts | Change **Start power** in the controller's menu. Raise it until a tiny push makes the car creep. Lower it if the car jumps. |
+| The car is slow, or it restarts while driving | The battery is almost empty. Charge it. |
+| The controller's screen is dark | It is asleep. Press **UP** or **DOWN**. Still dark? Charge the controller. |
+| The controller shows **LOW BATTERY** | **Charge the car** means the car. **Charge the remote** means the controller. |
 | The car creeps with nobody touching the stick | Choose **Calibrate stick** in the controller's menu. |
 | A motor spins every time you switch the car on | The wrong board version is probably installed. Switch the car off and flash the right one. |
 | The computer does not see the car | Use the port on the ESP32 board and try another cable. Many USB cables only charge. Then hold **BOOT**, tap **RST**, and let go of **BOOT**. |
