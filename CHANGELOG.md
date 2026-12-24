@@ -3,7 +3,9 @@
 All notable changes to the car firmware. Newest first.
 The car and the controller must run the same **protocol version**.
 
-## Not released yet: battery and power
+## 2026-12-24
+
+### Battery and power
 
 Update the controller too, because both use the new low-battery level. Pairing is kept.
 - **The battery reading is steadier.** The voltage dips while the motors pull and comes back when they stop. The car now reports the highest voltage of the last minute, so hard driving no longer looks like an empty battery.
@@ -13,7 +15,7 @@ Update the controller too, because both use the new low-battery level. Pairing i
 - **A car that was left on goes to sleep** after 10 minutes without a controller. The LED is off. Switch the car off and on to wake it. It never sleeps while it is connected to a computer.
 - The processor runs at 80 MHz instead of 160, which uses a little less power.
 
-## Not released yet: smoother motors
+### Smoother motors
 
 - **No more motor whine:** the motors are now switched 20,000 times a second, which is too high to hear.
 - **Much better slow driving.** The motors brake instead of coast between power pulses, so they pull at low power and speed follows the stick more evenly.
@@ -22,8 +24,6 @@ Update the controller too, because both use the new low-battery level. Pairing i
 - Easing off without letting go slows the car down gently, and changing direction brakes first. This protects the motor driver.
 - Run the **Trim test** again after updating: the trim you need may be different.
 - Works with the current controller firmware. Pairing is kept.
-
-## 2026-12-24
 
 ### Protocol version 3 (update the controller at the same time)
 Cars that are already paired stay paired. Until both are updated, the car's LED shows the firmware mismatch signal and the car does not drive.
