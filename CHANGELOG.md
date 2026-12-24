@@ -5,7 +5,11 @@ The car and the controller must run the same **protocol version**.
 
 ## 2026-12-24
 
-Still protocol version 2. Cars that are already paired stay paired.
+### Protocol version 3 (update the controller at the same time)
+Cars that are already paired stay paired. Until both are updated, the car's LED shows the firmware mismatch signal and the car does not drive.
+- **Longer range:** the car and controller now talk in Espressif's Long Range radio mode. Pairing still uses normal packets.
+- The radio really sends at full power. The old setting was rounded down to 18 dBm; it is now 20 dBm.
+- The car tells the controller how strongly it hears it, so the controller can show the signal strength.
 
 ### Driving
 - The weapon servo now works. Before, it never got a signal. It sits at 0 degrees at power-on and goes back to 0 degrees when the controller signal is lost.

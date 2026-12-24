@@ -5,8 +5,9 @@
  * The controller sends a drive packet every 20 to 100 ms. If none arrives for
  * 250 ms the motors stop (the failsafe).
  *
- * While packets arrive, the car answers every 200 ms with its battery voltage
- * (telemetry). The controller shows CONNECTED only while those answers arrive.
+ * While packets arrive, the car answers every 200 ms with its battery voltage and
+ * how strongly it hears the controller (telemetry). The controller shows CONNECTED
+ * only while those answers arrive.
  */
 const uint32_t FAILSAFE_TIMEOUT_MS = 250;    // motors stop after this long without a packet
 const uint32_t MISMATCH_REPLY_MS   = 1000;   // on mismatch, answer the controller at most this often
@@ -14,6 +15,7 @@ const uint32_t MISMATCH_SHOW_MS    = 1500;   // keep the mismatch LED on this lo
 
 static RC_Packet_Structure receivedPacket;       // written by the radio callback (guard with rxMux)
 static volatile bool newPacketFlag = false;      // a fresh drive packet is waiting
+static volatile int  signalDbm     = 0;          // signal strength of the last drive packet
 static volatile bool mismatchFlag  = false;      // our controller sent another protocol version
 
 // Runs inside the Wi-Fi task every time a packet arrives, so it must be quick:
@@ -29,6 +31,7 @@ void onDrivePacket(const esp_now_recv_info_t *info, const uint8_t *data, int len
 
   portENTER_CRITICAL(&rxMux);
   receivedPacket = *packet;
+  signalDbm      = info->rx_ctrl->rssi;
   newPacketFlag  = true;
   portEXIT_CRITICAL(&rxMux);
 }
@@ -42,11 +45,14 @@ void setupDriveMode(uint8_t driveChannel) {
   Serial.println("[DRIVE] Ready. Waiting for the controller.");
 }
 
-// Sends our battery voltage to the paired controller
-void sendTelemetry() {
+// Sends our battery voltage and signal strength to the paired controller.
+// Long Range reaches farther, but firmware before version 3 cannot hear it.
+void sendTelemetry(bool longRange) {
   RC_Packet_Structure packet = {};
   setPacketHeader(packet, PKT_TELEMETRY);
   packet.battery = batteryMillivolts();
+  packet.signal  = signalDbm;
+  setLongRange(controllerMac, longRange);
   esp_now_send(controllerMac, (const uint8_t *)&packet, sizeof(packet));
 }
 
@@ -76,7 +82,7 @@ void loopDriveMode() {
   bool linked = everReceived && millis() - lastPacketTime <= FAILSAFE_TIMEOUT_MS;
   if (wasLinked && !linked) {
     stopEverything();
-    if (DEBUG_MODE) Serial.println("[DRIVE] Controller signal lost. Motors stopped.");
+    if (DEBUG_MODE) Serial.printf("[DRIVE] Controller signal lost (last heard at %d dBm). Motors stopped.\n", signalDbm);
   }
   bool justLinked = linked && !wasLinked;
   wasLinked = linked;
@@ -85,7 +91,7 @@ void loopDriveMode() {
   // 3. Telemetry: at once when the link comes up, then on a steady beat
   if (linked && (justLinked || millis() - lastTelemetry >= TELEMETRY_PERIOD_MS)) {
     lastTelemetry = millis();
-    sendTelemetry();
+    sendTelemetry(true);
   }
 
   // 4. Show how things are going
@@ -112,7 +118,7 @@ bool checkMismatch() {
       lastReply = millis();
       Serial.printf("[WARN] The controller runs a different protocol version (this car is v%d). Update both.\n",
                     PROTOCOL_VERSION);
-      sendTelemetry();
+      sendTelemetry(false);   // a normal packet, so older firmware can hear it
     }
   }
   return everSeen && millis() - lastSeen < MISMATCH_SHOW_MS;
