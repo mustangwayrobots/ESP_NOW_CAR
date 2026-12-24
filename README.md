@@ -38,7 +38,9 @@ Each robot has **two USB-C ports**. The one on the blue **charger board** only c
 
 ### 3. Flash the controller
 
-Do the same with the [controller flasher](https://mustangwayrobots.github.io/ESP_NOW_Controller/flash/). There is only one controller version.
+Do the same with the [controller flasher](https://mustangwayrobots.github.io/ESP_NOW_Controller/flash/). Pick your controller version:
+* **V1:** has a small booster board
+* **V2:** has an HT7833 regulator (small, 3 legs) and no booster board
 
 The car and the controller must run **matching firmware**. If you update one, update the other too.
 
