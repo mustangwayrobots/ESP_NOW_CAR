@@ -8,7 +8,7 @@ This document describes the 2-wheel RC car board as drawn in your EasyEDA projec
 
 - **Covers:** the car PCB, its power path, motor driver, servo output, battery sense, buttons and LED.
 - **Does not cover:** firmware behavior (Car Firmware FSD) or the controller board (Controller Hardware FSD).
-- **Status:** Draft 1.0. Board V4.0, dated Nov 4, 2026, 79 × 35 mm with four 3 mm mounting holes.
+- **Status:** Draft 1.0. Board V4.0, dated Nov 4, 2026, 86 × 42 mm with four 3 mm mounting holes spaced 79 × 35 mm.
 
 ## 2. Revisions at a Glance
 
