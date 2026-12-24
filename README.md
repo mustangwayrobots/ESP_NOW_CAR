@@ -26,7 +26,7 @@ Each robot has **two USB-C ports**. The one on the blue **charger board** only c
 
 ### 2. Flash the car
 
-**Newly built car, or a new booster?** First have your teacher check the booster with a multimeter: its output must be **5.5 V**. The car brakes with its motors, and with a higher setting that can damage the motor driver.
+**Newly built car, or a new booster?** First have your teacher check the booster with a multimeter: its output must be **5.5 V or a little less, never more**. For example, 5.2 V is fine. The car brakes with its motors, and with a higher setting that can damage the motor driver.
 
 1. Switch the car **off** and lift its wheels off the table. A motor can turn while the firmware is being installed.
 2. Connect the USB cable to the port on the **ESP32 board**.
