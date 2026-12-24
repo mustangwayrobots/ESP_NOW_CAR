@@ -3,6 +3,32 @@
 All notable changes to the car firmware. Newest first.
 The car and the controller must run the same **protocol version**.
 
+## 2026-12-24
+
+Still protocol version 2. Cars that are already paired stay paired.
+
+### Driving
+- The weapon servo now works. Before, it never got a signal. It sits at 0 degrees at power-on and goes back to 0 degrees when the controller signal is lost.
+- The motors are switched off sooner at power-on, so they should no longer twitch.
+- If the firmware ever gets stuck, the car restarts by itself instead of driving on.
+
+### LED
+- Low-battery warning: the LED winks off once a second.
+- V4 boards now use colours: green connected, orange battery low, yellow no controller, red problem, blue pairing.
+- The firmware mismatch signal is now a double blink, so it no longer looks like pairing.
+
+### Pairing
+- The car listens for one second and picks the controller with the strongest signal, so it should no longer pair with someone else's across the room.
+- The LED stays solid for 1.5 seconds when pairing worked, and blinks for 3 seconds if it could not be saved.
+
+### Building
+- Arduino IDE builds stop with a clear message until you choose your board, instead of quietly using V2.
+- The Serial Monitor shows the build date at startup.
+- The code is split by job: `Motors.ino`, `Radio.ino`, `DriveMode.ino`, `BindingMode.ino`.
+
+### README
+- Added an LED table and troubleshooting. The photos are smaller and no longer contain location data.
+
 ## 2026-11-12
 
 ### Protocol version 2 (update the controller at the same time)
