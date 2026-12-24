@@ -2,14 +2,27 @@
  * ==============================================================================
  * Motors.ino - The two drive motors and the weapon servo
  * ==============================================================================
- * Each motor has two input pins. Power on input 1 turns it one way, power on
- * input 2 turns it the other way. Power is set with PWM: the pin switches on and
- * off very fast, and 0 to 255 sets how much of the time it is on.
- * Both inputs at 0 lets the motor coast to a stop.
+ * Each motor has two input pins on the DRV8833 driver chip:
+ *   input 1 on, input 2 off    turns one way
+ *   input 1 off, input 2 on    turns the other way
+ *   both off                   coasts: the motor is disconnected
+ *   both on                    brakes: the motor's two wires are joined together
+ *
+ * Power is set with PWM: switching between two of these very fast. We switch between
+ * driving and BRAKING ("slow decay" in the DRV8833 datasheet). Switching between
+ * driving and coasting also works, but then a motor hardly pulls at low power.
  */
-const uint32_t MOTOR_PWM_HZ   = 5000;  // 20000 is too high to hear, but test how it pulls at low speed
-const uint8_t  MOTOR_PWM_BITS = 8;     // power goes from 0 to 255
-const int      DEAD_BAND      = 15;    // power below this is treated as 0 (stops humming at rest)
+const uint32_t MOTOR_PWM_HZ     = 20000;  // too high to hear
+const uint8_t  MOTOR_PWM_BITS   = 8;      // power goes from 0 to 255
+const int      FULL_POWER       = 255;
+const int      DEAD_BAND        = 15;     // power below this is treated as 0
+
+// A motor that turns faster than its power asks for works as a generator and pushes
+// current back. The booster cannot take it, so the motor voltage would climb and could
+// damage the driver chip or the servo. That is why the car slows down gradually, unless
+// the other wheel is driving and uses that current up. A full stop is always at once:
+// braking keeps the current inside the motor.
+const float    SLOW_DOWN_MS     = 500;    // from full power to almost zero. Shorter is riskier!
 
 // --- Weapon servo ---
 const int      WEAPON_REST_ANGLE = 0;     // angle at power-on and when the signal is lost
@@ -37,29 +50,67 @@ void startMotors() {
   startPwm(B1Pin, MOTOR_PWM_HZ, MOTOR_PWM_BITS);
   startPwm(B2Pin, MOTOR_PWM_HZ, MOTOR_PWM_BITS);
   startPwm(WeaponPin, SERVO_PWM_HZ, SERVO_PWM_BITS);
+  setMotors(0, 0, 0, 0);
   setWeaponAngle(WEAPON_REST_ANGLE);
 }
 
-// Sets one motor. input1 and input2 are 0 to 255.
-void setMotor(uint8_t pin1, uint8_t pin2, int input1, int input2) {
-  input1 = constrain(input1, 0, 255);
-  input2 = constrain(input2, 0, 255);
+struct Motor {
+  uint8_t pin1, pin2;
+  int     target;   // what the controller asks for, -255 to 255
+  float   power;    // what the motor gets right now, -255 to 255
+
+  // Has to go slower, but not stop or turn the other way
+  bool isSlowingDown() {
+    return target != 0 && (target > 0) == (power > 0) && abs(target) < fabsf(power);
+  }
+  bool isDriving() { return target != 0 && !isSlowingDown(); }
+
+  // One input stays on. The other is on for the part of the time that the motor brakes.
+  // Power 0 means both are always on: a full brake.
+  void write() {
+    int brake = FULL_POWER - abs((int)power);
+    ledcWrite(pin1, power >= 0 ? FULL_POWER : brake);
+    ledcWrite(pin2, power >= 0 ? brake : FULL_POWER);
+  }
+};
+static Motor motorA = { A1Pin, A2Pin, 0, 0 };
+static Motor motorB = { B1Pin, B2Pin, 0, 0 };
+
+// Turns the two values from the packet (0 to 255 each) into one, -255 to 255
+int signedPower(int input1, int input2) {
+  input1 = constrain(input1, 0, FULL_POWER);
+  input2 = constrain(input2, 0, FULL_POWER);
   if (input1 < DEAD_BAND) input1 = 0;
   if (input2 < DEAD_BAND) input2 = 0;
-  if (input1 > 0 && input2 > 0) {   // both directions at once makes no sense, so stop
-    input1 = 0;
-    input2 = 0;
-  }
-  ledcWrite(pin1, input1);
-  ledcWrite(pin2, input2);
+  if (input1 > 0 && input2 > 0) return 0;   // both directions at once makes no sense, so stop
+  return input1 - input2;
 }
 
+// Call this on every pass of the loop: it moves the motors toward their targets
+void updateMotors() {
+  static uint32_t lastUpdate = 0;
+  uint32_t now = millis();
+  float maxStep = FULL_POWER * (now - lastUpdate) / SLOW_DOWN_MS;
+  lastUpdate = now;
+
+  // Decide for both motors first, before either one changes
+  bool gentleA = motorA.isSlowingDown() && !motorB.isDriving();
+  bool gentleB = motorB.isSlowingDown() && !motorA.isDriving();
+
+  motorA.power = gentleA ? motorA.power + constrain(motorA.target - motorA.power, -maxStep, maxStep) : motorA.target;
+  motorB.power = gentleB ? motorB.power + constrain(motorB.target - motorB.power, -maxStep, maxStep) : motorB.target;
+  motorA.write();
+  motorB.write();
+}
+
+// The four motor values from a packet, 0 to 255 each
 void setMotors(int a1, int a2, int b1, int b2) {
-  setMotor(A1Pin, A2Pin, a1, a2);
-  setMotor(B1Pin, B2Pin, b1, b2);
+  motorA.target = signedPower(a1, a2);
+  motorB.target = signedPower(b1, b2);
+  updateMotors();
 }
 
-// The failsafe: motors stop and the weapon goes to its rest angle
+// The failsafe: motors brake and the weapon goes to its rest angle
 void stopEverything() {
   setMotors(0, 0, 0, 0);
   setWeaponAngle(WEAPON_REST_ANGLE);

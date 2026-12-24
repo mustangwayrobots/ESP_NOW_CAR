@@ -63,6 +63,7 @@ void loopDriveMode() {
   static uint32_t lastTelemetry  = 0;
 
   updateBattery();
+  updateMotors();
 
   // 1. Take the newest packet, if there is one, and act on it
   if (newPacketFlag) {

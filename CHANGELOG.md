@@ -3,6 +3,14 @@
 All notable changes to the car firmware. Newest first.
 The car and the controller must run the same **protocol version**.
 
+## Not released yet: smoother motors
+
+- **No more motor whine:** the motors are now switched 20,000 times a second, which is too high to hear.
+- **Much better slow driving.** The motors brake instead of coast between power pulses, so they pull at low power and speed follows the stick more evenly.
+- **The car brakes when you let go of the stick**, and when the signal is lost. Before, it rolled on. The wheels also hold still while the car is stopped.
+- Run the **Trim test** again after updating: the trim you need may be different.
+- Works with the current controller firmware. Pairing is kept.
+
 ## 2026-12-24
 
 ### Protocol version 3 (update the controller at the same time)

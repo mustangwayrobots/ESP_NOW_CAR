@@ -49,7 +49,7 @@ The firmware reaches hardware only through macros in `HardwareConfig.h`. GPIO nu
 | `Protocol.h` | Packet struct, packet types, version, binding channel, telemetry rate. Identical copy in the controller repo. |
 | `DriveMode.ino` | Receive callback, link status, failsafe, telemetry, mismatch reply |
 | `BindingMode.ino` | Pairing: listen, answer, save |
-| `Motors.ino` | Motor and servo PWM, clamps, deadband, `stopEverything()` |
+| `Motors.ino` | Motor and servo PWM, clamps, deadband, gradual slowing down, `stopEverything()` |
 | `Radio.ino` | `startRadio()`, `addPeer()`, `setLongRange()`, used by both modes |
 | `Battery.ino` | Non-blocking battery average and the low-battery state |
 | `Storage.ino` | Reads and writes the pairing record |
@@ -120,7 +120,7 @@ Each pass of `loop()` ends with a 1 ms rest. Serial output waits at most about 1
 
 ### 7.2 Normal setup
 
-1. Attach PWM: four motor pins at 5 kHz, 8-bit. Servo pin at 50 Hz, 14-bit (the ESP32-C3 maximum), set to 0°. A failed attach prints an error.
+1. Attach PWM: four motor pins at 20 kHz, 8-bit, motors braked. Servo pin at 50 Hz, 14-bit (the ESP32-C3 maximum), set to 0°. A failed attach prints an error.
 2. Start the radio on the saved drive channel (restart on failure) and add the controller as a unicast peer.
 3. Receive callback: ignore packets not from the paired MAC. From that MAC, a packet of the wrong size or version sets `mismatchFlag`. A current drive packet is copied and `newPacketFlag` set under the `rxMux` lock.
 
@@ -128,9 +128,9 @@ Each pass of `loop()` ends with a 1 ms rest. Serial output waits at most about 1
 
 Each pass:
 
-1. **Battery.** `updateBattery()` takes one reading if 10 ms have passed and updates the low-battery state (7.8).
+1. **Battery.** `updateBattery()` takes one reading if 10 ms have passed and updates the low-battery state (7.8). `updateMotors()` moves each motor toward its target (7.4).
 2. **Command handling** (if `newPacketFlag` is set): take a copy of the packet under `rxMux`, clear the flag, record the time, then apply 7.4.
-3. **Link status and failsafe.** Linked means at least one packet has been received and the last one was processed within the last 250 ms. When the link drops, all four motor outputs go to 0 and the weapon goes to 0°, once.
+3. **Link status and failsafe.** Linked means at least one packet has been received and the last one was processed within the last 250 ms. When the link drops, both motors brake and the weapon goes to 0°, once.
 4. **Telemetry.** When the link comes up, and then every 200 ms while linked: send the battery average and the signal strength of the last drive packet to the paired MAC as `PKT_TELEMETRY`, in Long Range.
 5. **Mismatch.** If `mismatchFlag` is set: clear it, note the time, and at most once a second print a warning and send one normal (not Long Range) telemetry packet so the controller can show the mismatch.
 6. **LED.** See 7.9.
@@ -139,11 +139,23 @@ Each pass:
 
 1. Clamp each motor value to 0–255.
 2. Values below 15 become 0 (deadband).
-3. If both inputs of one motor are above 0, set both to 0.
-4. Write the four PWM values.
+3. If both inputs of one motor are above 0, the motor stops. Otherwise the two values become one target, −255 to 255.
+4. Move each motor to its target, as described below.
 5. Clamp the weapon angle to 0–180 and map it to a 1000–2000 µs pulse at 50 Hz (14-bit duty 819 to 1638).
 
-Motors are driven sign-magnitude: one input carries PWM and the other is 0. Both at 0 is coast. There is no brake.
+**Drive and brake (slow decay).** One input of the motor stays on. The other carries the inverted PWM, so the motor is driven for part of each period and shorted (braked) for the rest. Target 0 keeps both inputs on: a full brake. Until the first PWM is attached, and while pairing, both inputs are 0 (coast).
+
+Why not drive and coast (fast decay), as before Dec 24, 2026: the current then drops to zero in every pause, so there is little pull at low power, and less still at a higher PWM frequency. In a simulation with typical 6 V N20 values, a car needed roughly 35 to 65% power to start moving with drive and coast at 5 kHz, and about 25% with drive and brake, at 5 or 20 kHz. This has not been measured on a real car.
+
+**Slowing down.** A motor turning faster than its power asks for returns current to `VM`. The boost converter cannot absorb it, so `VM` would rise: up to 10 V and more in the same simulation, against a DRV8833 limit of 11.8 V and a 6 V servo. So:
+
+| Change | How |
+| --- | --- |
+| Faster, stop, or other direction | At once. A full brake returns nothing to `VM`. |
+| Slower, while the other motor is driving and not slowing down (steering) | At once. The other motor uses the current. |
+| Slower, otherwise | Gradually: full power to zero takes `SLOW_DOWN_MS` (500 ms) |
+
+With these rules the simulated `VM` stayed at or below 6.5 V.
 
 ### 7.5 Binding setup
 
@@ -205,8 +217,9 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | CF-23 | If both inputs of a motor are non-zero, both shall be set to 0. |
 | CF-24 | The weapon angle shall be clamped to 0–180 and output as a 50 Hz servo pulse of 1–2 ms. |
 | CF-26 | The weapon shall be at 0° at power-on in Normal Mode and shall return to 0° when the link is lost. |
-| CF-25 | Motor PWM shall be 5 kHz at 8-bit resolution. |
-| CF-30 | If no valid packet arrives for more than 250 ms, or none has arrived since boot, all four motor outputs shall be set to 0. |
+| CF-25 | Motor PWM shall be 20 kHz at 8-bit resolution, switching between drive and brake. |
+| CF-27 | When both motors have to slow down without stopping, power shall fall no faster than full scale in 500 ms. |
+| CF-30 | If no valid packet arrives for more than 250 ms, or none has arrived since boot, both motors shall be braked. |
 | CF-31 | The LED shall show the patterns in Section 7.9. |
 | CF-32 | The failsafe shall be evaluated on every pass of the main loop. |
 | CF-40 | While linked the car shall send battery voltage and signal strength to the stored MAC when the link comes up and every 200 ms. |
@@ -224,7 +237,8 @@ The 160 ms average has to stay below 3400 mV for 5 s before the warning starts, 
 | Protocol version | 3 |
 | Telemetry period | 200 ms |
 | Motor deadband | 15 of 255 |
-| Motor PWM | 5 kHz, 8-bit |
+| Motor PWM | 20 kHz, 8-bit, drive and brake |
+| Slowing down | 500 ms from full power to zero |
 | Servo PWM | 50 Hz, 14-bit, duty 819–1638 |
 | Weapon rest angle | 0° |
 | Battery averaging | Last 16 samples, one every 10 ms |
@@ -268,11 +282,12 @@ Severity is my estimate. Themes follow your priorities: Clarity, Pairing, Latenc
 | O-10 | Low | Clarity | Open | **GPIO20 shares UART0 RX** on V2 (motor B input 1). Arduino IDE (MakerGO ESP32 C3 SuperMini) and the GitHub flasher build both set "USB CDC On Boot" to Enabled, so Serial goes over USB, not GPIO20. Still to confirm on a web-flashed V2 car. V3 and V4 avoid it. |
 | O-15 | Low | Clarity | Open | **Channel is set after `esp_now_init()`.** Works, but verify the order. |
 | O-16 | Low | Clarity | Deferred | **Servo pulse is 1–2 ms.** An MG90S usually spans about 0.5–2.4 ms, so the full 180° is not reached. Deferred with the weapon design. |
-| O-18 | Low | Clarity | Accepted | **No brake.** Direction reversal on the car is instantaneous. The controller ramps speed. |
+| O-18 | Low | Clarity | Accepted | **Direction reversal on the car is instantaneous.** The controller ramps speed. |
+| O-19 | Medium | Safety | Open | **`VM` while slowing down is only simulated.** Measure it with a meter that holds the maximum, or a scope, while easing off from full speed. A larger capacitor on `VM` (car hardware H-07) helps a little; the 500 ms limit helps most. |
 
 ## 13. Open Questions
 
 1. **Toolchain.** Core 3.3.12, board MakerGO ESP32 C3 SuperMini, "USB CDC On Boot" Enabled. The GitHub flasher build uses the same settings (pinned in `.github/workflows/build.yml`).
 2. **V4 LED colour order.** Set to RGB, as in the Arduino core's own ESP32-C3 Zero board file. If "connected" shows red instead of green on a real V4, change `STATUS_LED_COLOR_ORDER` to `LED_COLOR_ORDER_GRB`.
 3. **Weapon.** The servo pulse range (O-16), and whether 0° is still the right rest angle, when the flipper is designed.
-4. **Motor whine.** `MOTOR_PWM_HZ` can go to 20000, which is too high to hear. Test low-speed pull before changing it.
+4. **Drive and brake at 20 kHz.** To be confirmed on a real car: low-speed pull, how hard it brakes, and `VM` while slowing down (O-19).
