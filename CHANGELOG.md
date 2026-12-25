@@ -6,9 +6,10 @@ The car and the controller must run the same **protocol version**.
 ## 2026-12-25 (idea prototype, protocol 4)
 
 ### Car colour and number, and a teacher's referee (not tried on hardware)
-- Protocol version 4. Update the car and the controller together.
+- Protocol version 4 (5 with the sounds below). Update the car and the controller together.
 - Every car has a fixed name made from its MAC address, like "Green 7". The controller shows it for a moment after connecting, and a colour LED (V4, V5) shows the colour.
 - A teacher's controller (Menu > Referee mode) can freeze every car of the class, free them, or start a match with 3-2-1, GO, a timer and an automatic freeze. A car obeys only when its own controller has the same Class code (0 = none, 1 to 99). A frozen car frees itself after 2 minutes at the most, whatever the teacher's controller does; pressing freeze again gives the cars a new 2 minutes. The teacher's controller repeats the freeze for those 2 minutes, so a car that is switched off and on freezes again.
+- **Sounds through the motors:** standing still, the car hums a two-note chirp when it connects, and a low note when frozen. The "Car sounds" setting on the controller turns this off. The SEL button on the controller is a horn that beeps the car so it can be found. The wheels should not turn (the push is small and brief); this is only tested in a computer model.
 - Frozen: the car LED flashes briefly (purple on V4, V5). Countdown: fast white blink.
 
 ## 2026-12-25
