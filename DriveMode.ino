@@ -11,6 +11,7 @@
  */
 const uint32_t FAILSAFE_TIMEOUT_MS = 250;    // motors stop after this long without a packet
 const uint32_t MISMATCH_REPLY_MS   = 1000;   // on mismatch, answer the controller at most this often
+const uint32_t CAR_ID_SHOW_MS      = 1500;   // show the car's own colour this long after connecting
 const uint32_t MISMATCH_SHOW_MS    = 1500;   // keep the mismatch LED on this long after the last one
 
 static RC_Packet_Structure receivedPacket;       // written by the radio callback (guard with rxMux)
@@ -21,6 +22,10 @@ static volatile bool mismatchFlag  = false;      // our controller sent another 
 // Runs inside the Wi-Fi task every time a packet arrives, so it must be quick:
 // check the packet, copy it, raise a flag.
 void onDrivePacket(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
+  if (isCurrentProtocol(data, len) && ((const RC_Packet_Structure *)data)->packetType == PKT_REFEREE) {
+    offerRefereePacket((const RC_Packet_Structure *)data);     // from the teacher's controller: any sender
+    return;
+  }
   if (memcmp(info->src_addr, controllerMac, 6) != 0) return;   // not our controller
   if (!isCurrentProtocol(data, len)) {                         // our controller, other firmware
     mismatchFlag = true;
@@ -28,6 +33,7 @@ void onDrivePacket(const esp_now_recv_info_t *info, const uint8_t *data, int len
   }
   const RC_Packet_Structure *packet = (const RC_Packet_Structure *)data;
   if (packet->packetType != PKT_DRIVE) return;
+  noteClassCode(packet->classCode);
 
   portENTER_CRITICAL(&rxMux);
   receivedPacket = *packet;
@@ -41,6 +47,7 @@ void setupDriveMode(uint8_t driveChannel) {
   startBattery();
   startMotors();
   startRadio(driveChannel);
+  startCarId();
   addPeer(controllerMac, driveChannel);
   esp_now_register_recv_cb(onDrivePacket);
   Serial.println("[DRIVE] Ready. Waiting for the controller.");
@@ -53,6 +60,8 @@ void sendTelemetry(bool longRange) {
   setPacketHeader(packet, PKT_TELEMETRY);
   packet.battery = batteryMillivolts();
   packet.signal  = signalDbm;
+  packet.carId   = carId;
+  packet.refState = refereeState();
   setLongRange(controllerMac, longRange);
   esp_now_send(controllerMac, (const uint8_t *)&packet, sizeof(packet));
 }
@@ -65,6 +74,7 @@ void loopDriveMode() {
 
   updateBattery();
   updateMotors();
+  updateReferee();
 
   // 1. Take the newest packet, if there is one, and act on it
   if (newPacketFlag) {
@@ -76,10 +86,14 @@ void loopDriveMode() {
 
     everReceived   = true;
     lastPacketTime = millis();
-    limitPower(command);
-    setMotors(command.motor_A1, command.motor_A2, command.motor_B1, command.motor_B2);
-    setWeaponAngle(command.weapon);
+    soundFlags     = command.sound;
+    if (refereeAllowsDriving()) {
+      limitPower(command);
+      setMotors(command.motor_A1, command.motor_A2, command.motor_B1, command.motor_B2);
+      setWeaponAngle(command.weapon);
+    }
   }
+  if (!refereeAllowsDriving()) stopEverything();   // frozen, or waiting for GO
 
   // 2. Failsafe: too long without a packet means the link is down, so stop
   bool linked = everReceived && millis() - lastPacketTime <= FAILSAFE_TIMEOUT_MS;
@@ -88,6 +102,8 @@ void loopDriveMode() {
     if (DEBUG_MODE) Serial.printf("[DRIVE] Controller signal lost (last heard at %d dBm). Motors stopped.\n", signalDbm);
   }
   bool justLinked = linked && !wasLinked;
+  static uint32_t linkedAt = 0;
+  if (justLinked) linkedAt = millis();
   wasLinked = linked;
   if (justLinked && DEBUG_MODE) Serial.println("[DRIVE] Controller connected.");
 
@@ -97,9 +113,16 @@ void loopDriveMode() {
     sendTelemetry(true);
   }
 
+  // 3b. Sounds (only while standing still)
+  if (!linked) soundFlags = 0;
+  updateSounds(linked, justLinked);
+
   // 4. Show how things are going
   bool mismatch = checkMismatch();
-  if (linked)        showLed(batteryIsLow() ? LED_BATTERY_LOW : LED_CONNECTED);
+  if (linked && refereeState() == STATE_FROZEN)    showLed(LED_FROZEN);
+  else if (linked && refereeState() == STATE_COUNTDOWN) showLed(LED_COUNTDOWN);
+  else if (linked && millis() - linkedAt < CAR_ID_SHOW_MS) showLed(LED_CAR_ID);
+  else if (linked)   showLed(batteryIsLow() ? LED_BATTERY_LOW : LED_CONNECTED);
   else if (mismatch) showLed(LED_MISMATCH);
   else               showLed(LED_NO_CONTROLLER);
 

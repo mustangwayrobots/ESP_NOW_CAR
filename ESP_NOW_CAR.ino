@@ -18,13 +18,14 @@
 #include <Preferences.h>
 
 // --- Board choice: remove the // in front of YOUR board, and only that one ---
-// (The web flasher build chooses the board by itself, so leave all three as
+// (The web flasher build chooses the board by itself, so leave all four as
 //  comments when you save your work to GitHub.)
 //#define HARDWARE_V2     // ESP32-C3 SuperMini, plain mini booster
 //#define HARDWARE_V3     // ESP32-C3 SuperMini, MT3608 booster
 //#define HARDWARE_V4     // ESP32-C3 Zero, SX1308 booster
+//#define HARDWARE_V5     // ESP32-C3 Zero, SX1308 booster, slide switch (new board)
 
-#if (defined(HARDWARE_V2) + defined(HARDWARE_V3) + defined(HARDWARE_V4)) > 1
+#if (defined(HARDWARE_V2) + defined(HARDWARE_V3) + defined(HARDWARE_V4) + defined(HARDWARE_V5)) > 1
   #error "More than one board chosen. Keep only one HARDWARE line at the top of ESP_NOW_CAR.ino."
 #endif
 #include "HardwareConfig.h"
@@ -40,8 +41,20 @@ enum LedPattern {
   LED_MISMATCH,        // controller has different firmware
   LED_PAIRING,         // looking for a controller to pair with
   LED_PAIR_OK,         // pairing saved
-  LED_PAIR_FAILED      // pairing could not be saved
+  LED_PAIR_FAILED,     // pairing could not be saved
+  LED_FROZEN,          // held by the referee
+  LED_COUNTDOWN,       // a match is about to start
+  LED_CAR_ID           // this car's own colour (just connected)
 };
+
+const char* const CAR_COLOR_NAMES[8] = {"Red", "Green", "Blue", "Yellow", "Cyan", "Purple", "Orange", "White"};
+// LED colours, 0 to 255 each, in the same order as the names
+const uint8_t CAR_COLOR_RGB[8][3] = {{255,0,0}, {0,255,0}, {0,0,255}, {255,200,0},
+                                     {0,255,255}, {160,0,255}, {255,70,0}, {255,255,255}};
+
+uint16_t carId = 0;                                // colour in the low 3 bits, number 1 to 999 in the rest
+
+volatile uint8_t soundFlags = 0;   // the sound bits of the last drive packet (SOUND_HORN, SOUND_ALLOWED)
 
 bool    driveModeActive = true;   // false = Binding Mode
 uint8_t controllerMac[6];         // the controller this car is paired with
