@@ -27,6 +27,10 @@ void holdOutputs(bool hold) {
     if (hold) gpio_hold_en((gpio_num_t)pin);
     else      gpio_hold_dis((gpio_num_t)pin);
   }
+#ifdef MOTOR_DRIVER_ENABLE_PIN
+  if (hold) gpio_hold_en((gpio_num_t)MOTOR_DRIVER_ENABLE_PIN);
+  else      gpio_hold_dis((gpio_num_t)MOTOR_DRIVER_ENABLE_PIN);
+#endif
   if (hold) gpio_deep_sleep_hold_en();
   else      gpio_deep_sleep_hold_dis();
 }
@@ -38,6 +42,7 @@ void sleepUntilSwitchedOff() {
   esp_now_deinit();
   WiFi.mode(WIFI_OFF);
   motorsOff();
+  setMotorDriverPower(false);   // driver asleep: uses almost nothing, motors cannot move
   holdOutputs(true);
   esp_deep_sleep_start();   // never returns
 }
