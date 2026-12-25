@@ -10,6 +10,9 @@
  *   Pairing                 very fast blink                blue
  *   Paired                  solid for 1.5 seconds          green
  *   Pairing not saved       medium blink                   red
+ *   Frozen by the referee   short flash, long pause        purple
+ *   Match countdown         fast blink                     white
+ *   Just connected          solid for 1.5 seconds          the car's own colour
  *
  * V2 and V3 have a plain LED, so every pattern can be told apart without colour.
  */
@@ -63,6 +66,17 @@ void showLed(LedPattern pattern) {
     case LED_PAIR_FAILED:
       if (now % 500 < 250) writeLed(FULL, 0, 0); else writeLed(0, 0, 0);
       break;
+    case LED_FROZEN:
+      if (now % 1000 < 150) writeLed(FULL * 2 / 3, 0, FULL); else writeLed(0, 0, 0);
+      break;
+    case LED_COUNTDOWN:
+      if (now % 300 < 150) writeLed(FULL, FULL, FULL); else writeLed(0, 0, 0);
+      break;
+    case LED_CAR_ID: {
+      const uint8_t *c = CAR_COLOR_RGB[carColor()];
+      writeLed(c[0] * FULL / 255, c[1] * FULL / 255, c[2] * FULL / 255);   // a plain LED just lights up
+      break;
+    }
   }
 }
 

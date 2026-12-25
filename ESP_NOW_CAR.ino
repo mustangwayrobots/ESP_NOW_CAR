@@ -41,8 +41,18 @@ enum LedPattern {
   LED_MISMATCH,        // controller has different firmware
   LED_PAIRING,         // looking for a controller to pair with
   LED_PAIR_OK,         // pairing saved
-  LED_PAIR_FAILED      // pairing could not be saved
+  LED_PAIR_FAILED,     // pairing could not be saved
+  LED_FROZEN,          // held by the referee
+  LED_COUNTDOWN,       // a match is about to start
+  LED_CAR_ID           // this car's own colour (just connected)
 };
+
+const char* const CAR_COLOR_NAMES[8] = {"Red", "Green", "Blue", "Yellow", "Cyan", "Purple", "Orange", "White"};
+// LED colours, 0 to 255 each, in the same order as the names
+const uint8_t CAR_COLOR_RGB[8][3] = {{255,0,0}, {0,255,0}, {0,0,255}, {255,200,0},
+                                     {0,255,255}, {160,0,255}, {255,70,0}, {255,255,255}};
+
+uint16_t carId = 0;                                // colour in the low 3 bits, number 1 to 999 in the rest
 
 bool    driveModeActive = true;   // false = Binding Mode
 uint8_t controllerMac[6];         // the controller this car is paired with
