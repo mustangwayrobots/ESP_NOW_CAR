@@ -10,9 +10,13 @@
  * or start a match (3-2-1, GO, the match time, then freeze). A car obeys only if the
  * referee's class code is not 0 and is the same code that the car's own controller
  * sends in every drive packet. So there is nothing to set on the car itself.
- * A car that is frozen and never hears RELEASE frees itself after 10 minutes.
+ * A car that is frozen and never hears RELEASE frees itself after 10 minutes. (The
+ * referee keeps repeating FREEZE while it is in referee mode, so a car that is switched
+ * off and on freezes again as soon as its controller connects.)
  */
 const uint32_t FREEZE_MAX_MS = 10UL * 60 * 1000;   // a frozen car frees itself after this long
+const uint32_t REF_MAX_GO_MS     = 10000;           // longest countdown a car accepts
+const uint32_t REF_MAX_MATCH_SEC = 3600;            // longest match a car accepts
 
 static volatile uint8_t classCodeSeen = 0;         // class code in the last drive packet (written by the radio callback)
 static RC_Packet_Structure refereePacket;          // the last referee packet (guard with rxMux)
@@ -31,7 +35,7 @@ void startCarId() {
   WiFi.macAddress(mac);
   uint32_t hash = 2166136261u;                     // FNV-1a
   for (int i = 0; i < 6; i++) hash = (hash ^ mac[i]) * 16777619u;
-  carId = (hash & 7) | ((((hash >> 3) % 31) + 1) << 3);
+  carId = (hash & 7) | ((1 + (hash >> 3) % 99) << 3);   // 792 names: two cars in one room can still share one
 }
 
 uint8_t carColor()  { return carId & 7; }
@@ -76,6 +80,7 @@ void updateReferee() {
     if (p.refCommand == REF_FREEZE) {
       if (refState != STATE_FROZEN) setState(STATE_FROZEN);
     } else if (p.refCommand == REF_RELEASE) {
+      haveMatchId = false;                           // the next match may use any id
       if (refState != STATE_FREE) setState(STATE_FREE);
     } else if (p.refCommand == REF_MATCH) {
       bool sameMatch = haveMatchId && p.matchId == lastMatchId;
@@ -85,8 +90,8 @@ void updateReferee() {
         setState(STATE_COUNTDOWN);
       }
       if (refState == STATE_COUNTDOWN) {             // every copy sets the start time again, so the cars stay in step
-        goAt  = now + p.refGoMs;
-        endAt = goAt + (uint32_t)p.refMatchSec * 1000;
+        goAt  = now + min((uint32_t)p.refGoMs, REF_MAX_GO_MS);   // a stray packet cannot hold a car for long
+        endAt = goAt + min((uint32_t)p.refMatchSec, REF_MAX_MATCH_SEC) * 1000;
       }
     }
   }

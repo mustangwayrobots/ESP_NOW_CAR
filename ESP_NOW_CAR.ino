@@ -52,7 +52,9 @@ const char* const CAR_COLOR_NAMES[8] = {"Red", "Green", "Blue", "Yellow", "Cyan"
 const uint8_t CAR_COLOR_RGB[8][3] = {{255,0,0}, {0,255,0}, {0,0,255}, {255,200,0},
                                      {0,255,255}, {160,0,255}, {255,70,0}, {255,255,255}};
 
-uint8_t carId = 0;                                 // colour in the low 3 bits, number 1 to 31 in the rest
+uint16_t carId = 0;                                // colour in the low 3 bits, number 1 to 99 in the rest
+
+volatile uint8_t soundFlags = 0;   // the sound bits of the last drive packet (SOUND_HORN, SOUND_ALLOWED)
 
 bool    driveModeActive = true;   // false = Binding Mode
 uint8_t controllerMac[6];         // the controller this car is paired with
