@@ -10,11 +10,13 @@
  * or start a match (3-2-1, GO, the match time, then freeze). A car obeys only if the
  * referee's class code is not 0 and is the same code that the car's own controller
  * sends in every drive packet. So there is nothing to set on the car itself.
- * A car that is frozen and never hears RELEASE frees itself after 10 minutes. (The
- * referee keeps repeating FREEZE while it is in referee mode, so a car that is switched
- * off and on freezes again as soon as its controller connects.)
+ * A frozen car frees itself 2 minutes after the freeze began, whatever the referee does. Every
+ * new press of freeze on the referee's controller has its own number (matchId), and starts a
+ * new 2 minutes. The referee repeats the same freeze for those 2 minutes, so a car that is
+ * switched off and on freezes again as soon as its controller connects, but a repeat of an
+ * old freeze never holds a car longer.
  */
-const uint32_t FREEZE_MAX_MS = 10UL * 60 * 1000;   // a frozen car frees itself after this long
+const uint32_t FREEZE_MAX_MS = 2UL * 60 * 1000;    // a frozen car frees itself this long after the freeze began
 const uint32_t REF_MAX_GO_MS     = 10000;           // longest countdown a car accepts
 const uint32_t REF_MAX_MATCH_SEC = 3600;            // longest match a car accepts
 
@@ -27,6 +29,8 @@ static uint32_t stateSince  = 0;                   // FROZEN: when it began
 static uint32_t goAt        = 0;                   // COUNTDOWN: when the match starts
 static uint32_t endAt       = 0;                   // MATCH: when it ends
 static uint8_t  lastMatchId = 0;
+static uint8_t  lastFreezeId = 0;
+static bool     haveFreezeId = false;
 static bool     haveMatchId = false;
 
 // Makes the colour and number from the MAC address. Wi-Fi must be on first.
@@ -78,9 +82,15 @@ void updateReferee() {
     portEXIT_CRITICAL(&rxMux);
 
     if (p.refCommand == REF_FREEZE) {
-      if (refState != STATE_FROZEN) setState(STATE_FROZEN);
+      bool sameFreeze = haveFreezeId && p.matchId == lastFreezeId;
+      if (!sameFreeze) {                             // a new freeze: 2 minutes from now, even if already frozen
+        haveFreezeId = true;
+        lastFreezeId = p.matchId;
+        setState(STATE_FROZEN);
+      }                                              // a repeat of the same freeze changes nothing
     } else if (p.refCommand == REF_RELEASE) {
-      haveMatchId = false;                           // the next match may use any id
+      haveMatchId = false;
+      haveFreezeId = false;                           // the next match may use any id
       if (refState != STATE_FREE) setState(STATE_FREE);
     } else if (p.refCommand == REF_MATCH) {
       bool sameMatch = haveMatchId && p.matchId == lastMatchId;
