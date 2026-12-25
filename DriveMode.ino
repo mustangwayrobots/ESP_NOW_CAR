@@ -86,7 +86,6 @@ void loopDriveMode() {
 
     everReceived   = true;
     lastPacketTime = millis();
-    soundFlags     = command.sound;
     if (refereeAllowsDriving()) {
       limitPower(command);
       setMotors(command.motor_A1, command.motor_A2, command.motor_B1, command.motor_B2);
@@ -112,10 +111,6 @@ void loopDriveMode() {
     lastTelemetry = millis();
     sendTelemetry(true);
   }
-
-  // 3b. Sounds (only while standing still)
-  if (!linked) soundFlags = 0;
-  updateSounds(linked, justLinked);
 
   // 4. Show how things are going
   bool mismatch = checkMismatch();

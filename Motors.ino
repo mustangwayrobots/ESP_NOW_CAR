@@ -130,37 +130,6 @@ struct Motor {
 static Motor motorA = { A1Pin, A2Pin, 0, 0, 0, true };
 static Motor motorB = { B1Pin, B2Pin, 0, 0, 0, true };
 
-// --- Sounds: the motors can hum ---
-// Standing still, the two motors are pushed forward and back very briefly, many times a
-// second. The wheels do not turn, but the motors sing. The push is small on purpose: it is
-// well below the power that makes a wheel start to turn (see the model in the notes). The
-// brake form (slow decay) is the same one that is used for driving.
-const int TONE_POWER = 40;    // 0 to 255. Higher is louder and brings the wheels closer to moving
-const int TONE_MAX_MS = 300;  // the loop waits during a note, so keep notes short
-
-// True when the car stands still and the wheels cannot be turning
-bool motorsStopped() {
-  return motorA.target == 0 && motorB.target == 0 && motorA.power == 0 && motorB.power == 0 &&
-         fabsf(motorA.speed) < 20 && fabsf(motorB.speed) < 20;
-}
-
-// Plays one note, or a pause with hz = 0. Does nothing if the car is not standing still.
-void motorTone(int hz, int ms) {
-  ms = constrain(ms, 0, TONE_MAX_MS);
-  if (!motorsStopped()) return;
-  if (hz <= 0) { delay(ms); return; }
-  uint32_t halfUs = 500000UL / hz;
-  uint32_t end = millis() + ms;
-  while ((int32_t)(millis() - end) < 0) {
-    motorA.drive(TONE_POWER);  motorB.drive(-TONE_POWER);
-    delayMicroseconds(halfUs);
-    motorA.drive(-TONE_POWER); motorB.drive(TONE_POWER);
-    delayMicroseconds(halfUs);
-  }
-  motorA.drive(0);               // both inputs on again: the brake
-  motorB.drive(0);
-}
-
 // Turns the two values from the packet (0 to 255 each) into one, -255 to 255
 int signedPower(int input1, int input2) {
   input1 = constrain(input1, 0, FULL_POWER);
