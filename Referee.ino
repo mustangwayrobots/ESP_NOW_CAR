@@ -10,7 +10,7 @@
  * or start a match (3-2-1, GO, the match time, then freeze). A car obeys only if the
  * referee's class code is not 0 and is the same code that the car's own controller
  * sends in every drive packet. So there is nothing to set on the car itself.
- * A frozen car frees itself 2 minutes after the freeze began, whatever the referee does. Every
+ * A frozen car frees itself 2 minutes after the freeze began on the teacher's clock (the repeats carry the time left), whatever the referee does. Every
  * new press of freeze on the referee's controller has its own number (matchId), and starts a
  * new 2 minutes. The referee repeats the same freeze for those 2 minutes, so a car that is
  * switched off and on freezes again as soon as its controller connects, but a repeat of an
@@ -25,7 +25,8 @@ static RC_Packet_Structure refereePacket;          // the last referee packet (g
 static volatile bool refereePending = false;
 
 static uint8_t  refState    = STATE_FREE;
-static uint32_t stateSince  = 0;                   // FROZEN: when it began
+static uint32_t stateSince  = 0;                   // when the state began
+static uint32_t freezeUntil = 0;                   // FROZEN: the car frees itself then
 static uint32_t goAt        = 0;                   // COUNTDOWN: when the match starts
 static uint32_t endAt       = 0;                   // MATCH: when it ends
 static uint8_t  lastMatchId = 0;
@@ -66,6 +67,7 @@ bool refereeAllowsDriving() { return refState == STATE_FREE || refState == STATE
 static void setState(uint8_t state) {
   refState   = state;
   stateSince = millis();
+  if (state == STATE_FROZEN) freezeUntil = stateSince + FREEZE_MAX_MS;
   const char *names[] = {"FREE", "FROZEN", "COUNTDOWN", "MATCH"};
   Serial.printf("[REF] %s\n", names[state]);
 }
@@ -83,14 +85,15 @@ void updateReferee() {
 
     if (p.refCommand == REF_FREEZE) {
       bool sameFreeze = haveFreezeId && p.matchId == lastFreezeId;
-      if (!sameFreeze) {                             // a new freeze: 2 minutes from now, even if already frozen
+      uint32_t left = min((uint32_t)p.refGoMs * 10, FREEZE_MAX_MS);   // the teacher's clock: a restarted car never holds on longer
+      if (!sameFreeze) {                             // a new freeze, even if already frozen
         haveFreezeId = true;
         lastFreezeId = p.matchId;
-        setState(STATE_FROZEN);
+        if (left > 0) { setState(STATE_FROZEN); freezeUntil = now + left; }
       }                                              // a repeat of the same freeze changes nothing
     } else if (p.refCommand == REF_RELEASE) {
       haveMatchId = false;
-      haveFreezeId = false;                           // the next match may use any id
+      // the last freeze number is kept: a late copy of that freeze must not freeze the car again
       if (refState != STATE_FREE) setState(STATE_FREE);
     } else if (p.refCommand == REF_MATCH) {
       bool sameMatch = haveMatchId && p.matchId == lastMatchId;
@@ -108,5 +111,5 @@ void updateReferee() {
 
   if (refState == STATE_COUNTDOWN && (int32_t)(now - goAt) >= 0)  setState(STATE_MATCH);
   if (refState == STATE_MATCH     && (int32_t)(now - endAt) >= 0) setState(STATE_FROZEN);
-  if (refState == STATE_FROZEN    && now - stateSince >= FREEZE_MAX_MS) setState(STATE_FREE);
+  if (refState == STATE_FROZEN    && (int32_t)(now - freezeUntil) >= 0) setState(STATE_FREE);
 }
