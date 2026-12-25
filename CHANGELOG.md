@@ -3,6 +3,14 @@
 All notable changes to the car firmware. Newest first.
 The car and the controller must run the same **protocol version**.
 
+## 2026-12-25 (idea prototype, protocol 4)
+
+### Car colour and number, and a teacher's referee (not tried on hardware)
+- Protocol version 4. Update the car and the controller together.
+- Every car has a fixed name made from its MAC address, like "Green 7". The controller shows it for a moment after connecting, and a colour LED (V4, V5) shows the colour.
+- A teacher's controller (Menu > Referee mode) can freeze every car of the class, free them, or start a match with 3-2-1, GO, a timer and an automatic freeze. A car obeys only when its own controller has the same Class code. A frozen car frees itself after 10 minutes if the teacher's controller never says so.
+- Frozen: the car LED flashes briefly (purple on V4, V5). Countdown: fast white blink.
+
 ## 2026-12-25
 
 ### New board: car V5 (not built or tested yet)
