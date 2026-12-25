@@ -35,7 +35,7 @@ void startCarId() {
   WiFi.macAddress(mac);
   uint32_t hash = 2166136261u;                     // FNV-1a
   for (int i = 0; i < 6; i++) hash = (hash ^ mac[i]) * 16777619u;
-  carId = (hash & 7) | ((1 + (hash >> 3) % 99) << 3);   // 792 names: two cars in one room can still share one
+  carId = (hash & 7) | ((1 + (hash >> 3) % 999) << 3);  // 7992 names: 30 cars in one room share a name only about 5% of the time
 }
 
 uint8_t carColor()  { return carId & 7; }

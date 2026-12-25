@@ -136,7 +136,7 @@ static Motor motorB = { B1Pin, B2Pin, 0, 0, 0, true };
 // well below the power that makes a wheel start to turn (see the model in the notes). The
 // brake form (slow decay) is the same one that is used for driving.
 const int TONE_POWER = 40;    // 0 to 255. Higher is louder and brings the wheels closer to moving
-const int TONE_MAX_MS = 300;  // the loop waits during a note, so keep notes short
+const int TONE_MAX_MS = 120;  // the loop waits during a note, so keep notes short
 
 // True when the car stands still and the wheels cannot be turning
 bool motorsStopped() {
