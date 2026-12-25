@@ -57,6 +57,15 @@ void motorsOff() {
     pinMode(pin, OUTPUT);
     digitalWrite(pin, LOW);
   }
+  setMotorDriverPower(true);   // only now, with every input low
+}
+
+// Boards with a motor driver sleep pin (V5): HIGH wakes the driver, LOW puts it to sleep.
+void setMotorDriverPower(bool on) {
+#ifdef MOTOR_DRIVER_ENABLE_PIN
+  pinMode(MOTOR_DRIVER_ENABLE_PIN, OUTPUT);
+  digitalWrite(MOTOR_DRIVER_ENABLE_PIN, on ? HIGH : LOW);
+#endif
 }
 
 void startPwm(uint8_t pin, uint32_t hz, uint8_t bits) {

@@ -44,6 +44,21 @@
   #define WeaponPin         5
   #define BATTERY_ADC_PIN   1
 
+#elif defined(HARDWARE_V5)
+  #define BOARD_VERSION_STR "ESP32-C3 RC Receiver V5 Layout"
+  #define BOARD_DESCRIPTION "ESP32-C3 Zero, SX1308 booster, slide switch and 220 uF capacitors"
+  #define STATUS_LED        10  // WS2812 RGB LED on the ESP32-C3 Zero module
+  #define STATUS_LED_RGB
+  #define STATUS_LED_COLOR_ORDER LED_COLOR_ORDER_RGB
+  #define A1Pin             7
+  #define A2Pin             3
+  #define B1Pin             0
+  #define B2Pin             20
+  #define MOTOR_DRIVER_ENABLE_PIN 4   // DRV8833 sleep pin: HIGH = driver on. Set only after both inputs of each motor are LOW.
+  #define BindPin           6
+  #define WeaponPin         5
+  #define BATTERY_ADC_PIN   1
+
 #elif defined(HARDWARE_V2)
   #define BOARD_VERSION_STR "ESP32-C3 RC Receiver V2.0 (Legacy)"
   #define BOARD_DESCRIPTION "ESP32-C3 SuperMini and a plain mini booster (not the MT3608)"

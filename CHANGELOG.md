@@ -3,6 +3,13 @@
 All notable changes to the car firmware. Newest first.
 The car and the controller must run the same **protocol version**.
 
+## 2026-12-25
+
+### New board: car V5 (not built or tested yet)
+- Support for the new V5 car board (ESP32-C3 Zero, SX1308 booster, slide switch). Pins differ from V4, so V4 firmware must not be loaded on a V5.
+- On V5 the motor driver has its own on/off pin. The car keeps both inputs of each motor low, then switches the driver on, and puts the driver to sleep when the car goes to sleep.
+- No change for V2, V3 and V4.
+
 ## 2026-12-24
 
 ### Battery and power

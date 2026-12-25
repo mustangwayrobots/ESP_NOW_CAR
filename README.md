@@ -35,6 +35,7 @@ Each robot has **two USB-C ports**. The one on the blue **charger board** only c
    * **V2:** ESP32-C3 SuperMini and a plain mini booster (not the MT3608)
    * **V3:** ESP32-C3 SuperMini and MT3608 booster
    * **V4:** ESP32-C3 Zero and SX1308 booster
+   * **V5:** ESP32-C3 Zero, SX1308 booster and a slide power switch (new board)
 5. When asked **Erase device**, leave the box **unchecked**, so a saved pairing is kept.
 6. Unplug the cable when it is done.
 
@@ -139,8 +140,8 @@ You cannot break anything for good. If your change does not work, the [flasher](
    `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
 3. [Download the code](https://mustangwayrobots.github.io/ESP_NOW_CAR/flash/ESP_NOW_CAR.zip) and unzip it (on Windows: right-click, **Extract All**).
 4. Open the `ESP_NOW_CAR` folder and double-click `ESP_NOW_CAR.ino`. You should see all the files as tabs along the top.
-5. Near the top of that file, remove the `//` in front of **your** board (`HARDWARE_V2`, `HARDWARE_V3` or `HARDWARE_V4`). It will not build until you choose one.
-6. Choose **Tools > Board > esp32 > MakerGO ESP32 C3 SuperMini**. This is right for all three versions, also for the V4 with the Zero.
+5. Near the top of that file, remove the `//` in front of **your** board (`HARDWARE_V2`, `HARDWARE_V3`, `HARDWARE_V4` or `HARDWARE_V5`). It will not build until you choose one.
+6. Choose **Tools > Board > esp32 > MakerGO ESP32 C3 SuperMini**. This is right for all versions, also for the V4 and V5 with the Zero.
 
 No extra libraries are needed. Did you use GitHub's own **Download ZIP** button? Then rename the folder from `ESP_NOW_CAR-main` to `ESP_NOW_CAR` first. If Arduino IDE offers to create a folder and move the file, say no: the other tabs would be left behind.
 

@@ -77,18 +77,19 @@ No capacitors are drawn on the schematic, so any bulk or decoupling capacitance 
 
 These are decoded from the three car schematics. V2 matches the code. The firmware reads them from macros in `HardwareConfig.h`.
 
-| Function | Macro | V2 | V3 | V4 |
-| --- | --- | --- | --- | --- |
-| Motor A input 1 | `A1Pin` | GPIO1 | GPIO1 | GP6 |
-| Motor A input 2 | `A2Pin` | GPIO0 | GPIO0 | GP7 |
-| Motor B input 1 | `B1Pin` | GPIO20 | GPIO7 | GP3 |
-| Motor B input 2 | `B2Pin` | GPIO10 | GPIO4 | GP4 |
-| Weapon servo | `WeaponPin` | GPIO4 | GPIO10 | GP5 |
-| Bind button | `BindPin` | GPIO5 | GPIO6 | GP0 |
-| Battery ADC | `BATTERY_ADC_PIN` | GPIO3 | GPIO3 | GP1 |
-| Status LED | `STATUS_LED` | GPIO8 | GPIO8 | GPIO10 (WS2812) |
+| Function | Macro | V2 | V3 | V4 | V5 |
+| --- | --- | --- | --- | --- | --- |
+| Motor A input 1 | `A1Pin` | GPIO1 | GPIO1 | GP6 | GPIO7 |
+| Motor A input 2 | `A2Pin` | GPIO0 | GPIO0 | GP7 | GPIO3 |
+| Motor B input 1 | `B1Pin` | GPIO20 | GPIO7 | GP3 | GPIO0 |
+| Motor B input 2 | `B2Pin` | GPIO10 | GPIO4 | GP4 | GPIO20 |
+| Weapon servo | `WeaponPin` | GPIO4 | GPIO10 | GP5 | GPIO5 |
+| Bind button | `BindPin` | GPIO5 | GPIO6 | GP0 | GPIO6 |
+| Battery ADC | `BATTERY_ADC_PIN` | GPIO3 | GPIO3 | GP1 | GPIO1 |
+| Status LED | `STATUS_LED` | GPIO8 | GPIO8 | GPIO10 (WS2812) | GPIO10 (WS2812) |
+| Motor driver on/off (HIGH = on) | `MOTOR_DRIVER_ENABLE_PIN` | none | none | none | GPIO4 |
 
-The ESP32-C3 has analog inputs on GPIO0 to GPIO5 only. The battery sense pin is on one of these in every revision. V3 and V4 stop using GPIO20 (UART0 RX) for a motor.
+The ESP32-C3 has analog inputs on GPIO0 to GPIO5 only. The battery sense pin is on one of these in every revision. V3 and V4 stop using GPIO20 (UART0 RX) for a motor. V5 uses it again for motor B input 2, which is fine while Serial runs over USB (it does in both builds). V5 has pull-down resistors on the motor inputs and a driver on/off pin, so H-10 does not apply to it: the firmware sets all four inputs LOW, then raises GPIO4.
 
 ## 7. Battery Sense
 

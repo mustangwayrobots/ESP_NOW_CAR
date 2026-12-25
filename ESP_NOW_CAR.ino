@@ -18,13 +18,14 @@
 #include <Preferences.h>
 
 // --- Board choice: remove the // in front of YOUR board, and only that one ---
-// (The web flasher build chooses the board by itself, so leave all three as
+// (The web flasher build chooses the board by itself, so leave all four as
 //  comments when you save your work to GitHub.)
 //#define HARDWARE_V2     // ESP32-C3 SuperMini, plain mini booster
 //#define HARDWARE_V3     // ESP32-C3 SuperMini, MT3608 booster
 //#define HARDWARE_V4     // ESP32-C3 Zero, SX1308 booster
+//#define HARDWARE_V5     // ESP32-C3 Zero, SX1308 booster, slide switch (new board)
 
-#if (defined(HARDWARE_V2) + defined(HARDWARE_V3) + defined(HARDWARE_V4)) > 1
+#if (defined(HARDWARE_V2) + defined(HARDWARE_V3) + defined(HARDWARE_V4) + defined(HARDWARE_V5)) > 1
   #error "More than one board chosen. Keep only one HARDWARE line at the top of ESP_NOW_CAR.ino."
 #endif
 #include "HardwareConfig.h"
